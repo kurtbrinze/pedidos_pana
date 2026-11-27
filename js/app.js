@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.3.3';
+  const VERSION = 'V.3.4';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '' };
@@ -279,9 +279,9 @@
     /* Parrillas enteras + bolsas sueltas (sin decimales). */
     const parrB = (b, pres) => { const bxp = pres && Number(pres.bxp); b = Number(b) || 0; if (!bxp) return ''; const pa = Math.floor(b / bxp), su = Math.round(b - pa * bxp); return `${n0(pa)} + ${n0(su)}`; };
     const chip = (p) => { const t = ETIQ[fino(p)]; return `<span class="chipe ${t[0]}">${esc(t[1])}</span>`; };
-    $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Clave madre</th><th class="l">Presentaciones</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
+    $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Clave</th><th class="l">Presentaciones</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
       ${filas.map((f) => `<tbody><tr class="fila-res" data-abre="${esc(f.k)}" style="cursor:pointer">
-        <td class="l"><b>${esc(f.k)}</b> <span class="dim">${esc((D.producto(f.k) || {}).alias || '')}</span></td>
+        <td class="l"><b>${esc(f.k)}</b></td>
         <td class="l">${[...f.pres.keys()].map(esc).join(' · ')}</td>
         <td>${n0(f.clientes)}</td><td class="dim">${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
         <td class="l">${f.suma ? '<span class="chipe suma">Suma</span>' : ''} <span class="dim">▾</span></td></tr>

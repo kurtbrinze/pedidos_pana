@@ -28,6 +28,7 @@
     const faltan = sinFicha();
     $('#cliBar').innerHTML = `<div class="campo"><label for="cliBuscar">Buscar</label><input type="search" id="cliBuscar" value="${esc(cli.buscar)}" placeholder="nombre, zona, código" style="min-width:220px"></div>
       <button class="btn" type="button" id="cliNuevo">Nuevo cliente</button>
+      ${D.sistema() && D.fichas().some((f) => !f.codSis) ? `<button class="btn sec" type="button" id="cliCodigos">Completar códigos del sistema (${n0(D.fichas().filter((f) => !f.codSis).length)})</button>` : ''}
       ${faltan.length ? `<button class="btn sec" type="button" id="cliDesdePed" title="${esc(faltan.join(', '))}">Crear fichas de los pedidos (${n0(faltan.length)})</button>` : ''}`;
     const b = D.normNom(cli.buscar);
     const fs = D.fichas().filter((f) => !b || D.normNom([f.nombre, f.zona, f.direccion, f.codSis, f.contacto, f.camion].join(' ')).includes(b));
@@ -59,6 +60,57 @@
           <button class="btn sec mini" type="button" data-cten="${esc(f.id)}">Tendencia</button></footer>
       </article>`;
     }).join('');
+  }
+
+  // ---------- completar códigos del sistema ----------
+  /* Propone para cada ficha sin código el cliente del sistema con el nombre
+     más parecido (lista leída de los cierres y crudos). Los muy parecidos
+     vienen marcados; se revisan y se aplican de un jalón. */
+  const VACIAS = new Set(['SA', 'S', 'A', 'DE', 'LA', 'EL', 'LOS', 'LAS', 'Y', 'CIA', 'LTDA', 'SOCIEDAD', 'ANONIMA', 'TIENDA', 'TDA', 'SUPER', 'COMERCIAL', 'DEL']);
+  const fichas2 = (s) => D.normNom(s).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !VACIAS.has(w));
+  function parecido(a, b) {
+    const A = fichas2(a), B = fichas2(b);
+    if (!A.length || !B.length) return 0;
+    const sb = new Set(B); let comun = 0;
+    A.forEach((w) => { if (sb.has(w) || B.some((x) => x.length >= 4 && w.length >= 4 && (x.startsWith(w) || w.startsWith(x)))) comun++; });
+    const cont = comun / A.length;                    // cuánto del nombre de la ficha aparece
+    const jac = comun / (new Set([...A, ...B]).size);  // parecido total
+    return Math.round((cont * 0.7 + jac * 0.3) * 100);
+  }
+  let propuestas = [];
+  function abrirCodigos() {
+    const sis = D.sistema(); if (!sis) return toast('Primero lee los precios o los crudos en Ajustes');
+    const usados = new Set(D.fichas().map((f) => f.codSis).filter(Boolean));
+    propuestas = D.fichas().filter((f) => !f.codSis).map((f) => {
+      const cands = sis.clientes.map((c) => ({ c, p: parecido(f.nombre, c[1]) })).filter((x) => x.p > 0).sort((a, b) => b.p - a.p).slice(0, 6);
+      const mejor = cands[0];
+      return { f, cands, sel: mejor && mejor.p >= 60 && !usados.has(mejor.c[0]) ? mejor.c[0] : '', ok: !!(mejor && mejor.p >= 80 && !usados.has(mejor.c[0])) };
+    });
+    $('#dlgCli').innerHTML = `<div class="dlg">
+      <h3>Completar códigos del sistema</h3>
+      <p class="sub">Para cada cliente, el del sistema con el nombre más parecido (de ${n0(sis.clientes.length)} clientes leídos de los cierres y crudos).
+        Los marcados se van a guardar; revisa los demás y escoge el correcto o «ninguno».</p>
+      <div class="tablabox" style="max-height:60vh"><table><thead><tr><th class="l">Guardar</th><th class="l">Cliente en Pedidos</th><th class="l">Cliente del sistema</th><th>Parecido</th></tr></thead><tbody>
+      ${propuestas.map((x, i) => `<tr><td class="l"><input type="checkbox" data-cok="${i}" ${x.ok ? 'checked' : ''}></td><td class="l"><b>${esc(x.f.nombre)}</b></td>
+        <td class="l"><select data-csel="${i}" style="min-width:300px"><option value="">— ninguno —</option>${x.cands.map((k) => `<option value="${esc(k.c[0])}" ${k.c[0] === x.sel ? 'selected' : ''}>${esc(k.c[0])} — ${esc(k.c[1])}${k.c[2] ? ' · ' + esc(k.c[2]) : ''} (${k.p}%)</option>`).join('')}</select></td>
+        <td>${x.cands[0] ? x.cands[0].p + '%' : '—'}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="fila dlg-pie"><span class="dim" id="codCuenta" style="flex:1"></span><button class="btn sec" type="button" id="codCancel">Cancelar</button><button class="btn" type="button" id="codAplicar">Guardar códigos</button></div></div>`;
+    contarCodigos();
+    $('#dlgCli').showModal();
+  }
+  function contarCodigos() { const n = propuestas.filter((x) => x.ok && x.sel).length; const el = $('#codCuenta'); if (el) el.textContent = `${n} de ${propuestas.length} se van a guardar`; }
+  document.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-csel]'), k = e.target.closest('[data-cok]');
+    if (s) { const x = propuestas[s.dataset.csel]; x.sel = s.value; x.ok = !!s.value; const c = $(`[data-cok="${s.dataset.csel}"]`); if (c) c.checked = x.ok; contarCodigos(); }
+    if (k) { propuestas[k.dataset.cok].ok = k.checked; contarCodigos(); }
+  });
+  function aplicarCodigos() {
+    const l = propuestas.filter((x) => x.ok && x.sel);
+    if (!l.length) return toast('No hay códigos marcados');
+    l.forEach((x) => D.guardarFicha({ ...x.f, codSis: x.sel }));
+    $('#dlgCli').close();
+    toast(`${l.length} clientes con su código del sistema; sus precios ya se ligaron`);
   }
 
   // ---------- editor ----------
@@ -187,8 +239,11 @@
     toast('Ficha guardada');
   }
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-cedit],[data-ccap],[data-cten],[data-fquita],#cliNuevo,#cliDesdePed');
+    const t = e.target.closest('[data-cedit],[data-ccap],[data-cten],[data-fquita],#cliNuevo,#cliDesdePed,#cliCodigos,#codAplicar,#codCancel');
     if (!t) return;
+    if (t.id === 'cliCodigos') return abrirCodigos();
+    if (t.id === 'codCancel') return $('#dlgCli').close();
+    if (t.id === 'codAplicar') return aplicarCodigos();
     if (t.id === 'cliNuevo') return abrirEditor(null);
     if (t.id === 'cliDesdePed') {
       const faltan = sinFicha();
