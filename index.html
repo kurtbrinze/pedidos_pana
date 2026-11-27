@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A0E17">
+<meta name="theme-color" content="#0D0F12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pedidos">
 <title>Pedidos · Rinze Studio</title>
@@ -11,24 +11,26 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<script>(function(){var h=document.documentElement,t='oscuro';try{if(window.top!==window.self)h.classList.add('rz-en-centro')}catch(_){h.classList.add('rz-en-centro')}try{t=localStorage.getItem('rz.tema')||t}catch(_){}try{if(window.top!==window.self)t=window.top.localStorage.getItem('rz.tema')||t}catch(_){}h.setAttribute('data-tema',t)})();</script>
+<link rel="stylesheet" href="https://centrocontrolpana.vercel.app/tema/rinze-tema.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <linearGradient id="rz" x1="10%" y1="10%" x2="90%" y2="90%"><stop offset="0%" stop-color="#68FF6B"/><stop offset="45%" stop-color="#00FF88"/><stop offset="100%" stop-color="#00C4FF"/></linearGradient>
+  <linearGradient id="rz" x1="10%" y1="10%" x2="90%" y2="90%"><stop offset="0%" style="stop-color:var(--rz-logo-1,#F3F4F6)"/><stop offset="45%" style="stop-color:var(--rz-logo-2,#9CA3AF)"/><stop offset="100%" style="stop-color:var(--rz-logo-2,#9CA3AF)"/></linearGradient>
 </defs></svg>
 
 <header class="top">
   <div class="top-in">
-    <div class="marca">
+    <div class="marca rz-solo-fuera">
       <svg viewBox="62 42 216 266" aria-hidden="true"><g transform="translate(55,45)" fill="none" stroke="url(#rz)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M35 25L135 25A68 68 0 0 1 135 161L122 161L195 235L152 235L88 168L58 168L58 235L35 235L35 142L85 142"/><path d="M85 68L132 68A26 26 0 0 1 132 120L95 120"/><path d="M35 102L35 25L85 142"/></g></svg>
       <div><b>Pedidos</b><span>RINZE STUDIO</span></div>
     </div>
     <div class="der">
       <span class="chip-sync" id="chipSync"><i></i><span>Sin nube</span></span>
       <button class="btn sec mini" id="btnInstalar" hidden>Instalar app</button>
-      <span class="ver" id="ver"></span>
+      <span class="ver rz-solo-fuera" id="ver"></span>
     </div>
   </div>
   <nav class="tabs" role="tablist">
