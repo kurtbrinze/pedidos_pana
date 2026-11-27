@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2';
+  const VERSION = 'V.3';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '' };
@@ -11,7 +11,7 @@
     ui.tab = tab;
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     $('#pPed').hidden = tab !== 'ped'; $('#pRes').hidden = tab !== 'res'; $('#pAju').hidden = tab !== 'aju';
-    $('#pCli').hidden = tab !== 'cli'; $('#pTen').hidden = tab !== 'ten';
+    $('#pCli').hidden = tab !== 'cli'; $('#pTen').hidden = tab !== 'ten'; $('#pPrep').hidden = tab !== 'prep';
     pintar();
   }
   /* Desde otras pantallas: capturar para un cliente o ver su tendencia. */
@@ -127,6 +127,8 @@
 
   // ---------- lista ----------
   const ETIQ = window.UI.ESTADOS;
+  /* El estado de trabajo del pedido, sin la alerta de producción. */
+  const fino = (p) => (p.estado === 'entregado' || p.estado === 'cancelado' || p.estado === 'preparado' ? p.estado : 'pendiente');
   const tocaHoy = (p) => p.clave && D.sumarDias(p.fecha, -D.anticipacion(p.clave)) <= D.hoyISO() && D.abierto(D.estadoPedido(p));
   const nombreDe = (p) => p.codigo || ((D.producto(p.clave) || {}).alias) || p.clave;
   const qqDe = (p) => { const r = (D.producto(p.clave) || {}).rend; return r ? (Number(p.bolsas) || 0) / r : null; };
@@ -180,8 +182,8 @@
       return;
     }
     $('#tbody').innerHTML = vis.map((p) => {
-      const e = D.estadoPedido(p);
-      const et = ETIQ[e === 'pendiente' && tocaHoy(p) ? 'hoy' : e];
+      const e = D.estadoPedido(p), f = fino(p);
+      const et = ETIQ[f], hoyProd = D.abierto(e) && tocaHoy(p);
       const ant = p.clave ? D.anticipacion(p.clave) : 0;
       const sinCalc = !p.clave;
       const nom = nombreDe(p), qq = qqDe(p);
@@ -195,11 +197,11 @@
         <td class="dim">${qq == null ? '' : n2(qq)}</td>
         <td class="dim">${(() => { const v = D.valorDe(p); return v == null ? '' : q(v); })()}</td>
         <td class="l"><input type="checkbox" data-cuenta="${esc(p.id)}" ${p.cuenta ? 'checked' : ''} ${sinCalc ? 'disabled' : ''} title="${sinCalc ? 'Esta presentación no se produce en Producción' : 'Suma al sugerido de producción'}"></td>
-        <td class="l dim">${p.clave ? esc(D.fechaCorta(D.sumarDias(p.fecha, -ant))) + (ant ? ` <span class="mini" style="display:inline">${ant} d antes</span>` : '') : ''}</td>
-        <td class="l"><span class="chipe ${et[0]}">${esc(et[1])}</span></td>
-        <td class="l acc">${e === 'pendiente'
+        <td class="l ${hoyProd ? '' : 'dim'}">${p.clave ? esc(D.fechaCorta(D.sumarDias(p.fecha, -ant))) + (hoyProd ? ' <span class="chipe hoy">hoy</span>' : ant ? ` <span class="mini" style="display:inline">${ant} d antes</span>` : '') : ''}</td>
+        <td class="l"><span class="chipe ${et[0]}">${esc(et[1])}</span>${e === 'vencido' ? '<span class="mini">fecha pasada</span>' : ''}</td>
+        <td class="l acc">${f === 'pendiente'
           ? `<button class="btn sec mini" type="button" data-preparado="${esc(p.id)}">Preparado</button>`
-          : e === 'preparado' || e === 'vencido'
+          : f === 'preparado'
             ? `<button class="btn mini" type="button" data-entregado="${esc(p.id)}">Despachado</button>`
             : `<button class="btn sec mini" type="button" data-reabrir="${esc(p.id)}">Reabrir</button>`}
           <button class="btn sec mini" type="button" data-borrar="${esc(p.id)}" aria-label="Borrar">×</button></td></tr>`;
@@ -232,7 +234,7 @@
     return [p.fecha, p.cliente || '', p.codigo || '', pres ? pres.desc || '' : ((D.producto(p.clave) || {}).alias || ''), p.clave || '',
       Number(p.unidades) || 0, Number(p.bolsas) || 0, pres && pres.bxp ? Math.round((Number(p.bolsas) || 0) / pres.bxp * 100) / 100 : '',
       qq == null ? '' : Math.round(qq * 100) / 100, pr == null ? '' : Math.round(pr * 100) / 100, v == null ? '' : Math.round(v * 100) / 100,
-      p.cuenta ? 'Sí' : 'No', ({ uni: 'Unidades', bol: 'Bolsas', parr: 'Parrillas' })[p.pidio] || '', ETIQ[D.estadoPedido(p)][1]];
+      p.cuenta ? 'Sí' : 'No', ({ uni: 'Unidades', bol: 'Bolsas', parr: 'Parrillas' })[p.pidio] || '', ETIQ[fino(p)][1]];
   }
   const COLS_X = ['Día entrega', 'Cliente', 'Código', 'Descripción', 'Clave', 'Unidades', 'Bolsas', 'Parrillas', 'QQ', 'Precio', 'Valor', 'Suma al sugerido', 'Pidió en', 'Estado'];
   async function bajarExcel(lista, nombre) {
@@ -254,27 +256,41 @@
   function pintarResumen() {
     const iso = diaResumen(); $('#rFecha').value = iso;
     const ps = pedidosDelDia(iso);
+    /* Por clave madre; adentro, cada presentación con quién la pidió. */
     const grupos = new Map();
-    ps.forEach((p) => { const k = p.codigo || p.clave; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
-    const filas = [...grupos.entries()].map(([k, l]) => {
-      const pres = D.presentacionDe(k);
-      const bol = l.reduce((a, p) => a + (Number(p.bolsas) || 0), 0), uni = l.reduce((a, p) => a + (Number(p.unidades) || 0), 0);
-      return { k, pres, l, bol, uni, parr: pres && pres.bxp ? bol / pres.bxp : null, suma: l.some((p) => p.cuenta) };
-    }).sort((a, b) => b.bol - a.bol);
+    ps.forEach((p) => {
+      const cod = p.codigo || p.clave, m = D.madreDe(cod);
+      const g = grupos.get(m) || { k: m, l: [], pres: new Map() };
+      g.l.push(p);
+      if (!g.pres.has(cod)) g.pres.set(cod, []);
+      g.pres.get(cod).push(p);
+      grupos.set(m, g);
+    });
+    const suma = (l, k) => l.reduce((a, p) => a + (Number(p[k]) || 0), 0);
+    const filas = [...grupos.values()].map((g) => ({ ...g, bol: suma(g.l, 'bolsas'), uni: suma(g.l, 'unidades'), val: g.l.reduce((a, p) => a + (D.valorDe(p) || 0), 0),
+      clientes: new Set(g.l.map((p) => p.cliente)).size, suma: g.l.some((p) => p.cuenta) })).sort((a, b) => b.bol - a.bol);
+    const valTot = ps.reduce((a, p) => a + (D.valorDe(p) || 0), 0);
     $('#kpisRes').innerHTML = kpi(D.fechaCorta(iso), n0(ps.length) + ' pedidos') + kpi('Clientes', n0(new Set(ps.map((p) => p.cliente)).size))
       + kpi('Bolsas', n0(filas.reduce((a, f) => a + f.bol, 0)))
-      + (ps.some((p) => D.valorDe(p)) ? kpi('Valor', q(ps.reduce((a, p) => a + (D.valorDe(p) || 0), 0))) : '')
+      + (valTot ? kpi('Valor', q(valTot)) : '')
       + kpi('Preparados', n0(ps.filter((p) => p.estado === 'preparado').length) + ' de ' + n0(ps.length))
       + kpi('Despachados', n0(ps.filter((p) => p.estado === 'entregado').length) + ' de ' + n0(ps.length));
     if (!filas.length) { $('#resTabla').innerHTML = `<p class="dim" style="padding:18px">Sin pedidos para el ${esc(D.fechaCorta(iso))}.</p>`; return; }
-    $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Producto</th><th class="l">Descripción</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th><th>Parrillas</th><th class="l"></th></tr></thead>
+    const chip = (p) => { const t = ETIQ[fino(p)]; return `<span class="chipe ${t[0]}">${esc(t[1])}</span>`; };
+    $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Clave madre</th><th class="l">Presentaciones</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
       ${filas.map((f) => `<tbody><tr class="fila-res" data-abre="${esc(f.k)}" style="cursor:pointer">
-        <td class="l"><b>${esc(f.k)}</b></td><td class="l dim">${esc(f.pres ? f.pres.desc : ((D.producto(f.k) || {}).alias || ''))}</td>
-        <td>${n0(f.l.length)}</td><td>${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td><td class="dim">${f.parr == null ? '' : n2(f.parr)}</td>
-        <td class="l">${f.suma ? '<span class="chipe suma">Suma</span>' : ''}</td></tr>
-        <tr data-det="${esc(f.k)}" hidden><td colspan="7" class="l"><div class="detalle"><table><thead><tr><th class="l">Cliente</th><th>Unidades</th><th>Bolsas</th><th>Parrillas</th><th class="l">Estado</th></tr></thead><tbody>
-          ${f.l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => `<tr><td class="l">${esc(p.cliente || 'sin cliente')}</td><td>${p.unidades ? n0(p.unidades) : ''}</td><td><b>${n0(p.bolsas)}</b></td>
-            <td class="dim">${f.pres && f.pres.bxp ? n2(p.bolsas / f.pres.bxp) : ''}</td><td class="l"><span class="chipe ${ETIQ[D.estadoPedido(p)][0]}">${esc(ETIQ[D.estadoPedido(p)][1])}</span></td></tr>`).join('')}
+        <td class="l"><b>${esc(f.k)}</b> <span class="dim">${esc((D.producto(f.k) || {}).alias || '')}</span></td>
+        <td class="l dim">${[...f.pres.entries()].map(([c, l]) => `${esc(c)} <b style="color:var(--tx)">${n0(suma(l, 'bolsas'))}</b>`).join(' · ')}</td>
+        <td>${n0(f.clientes)}</td><td>${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
+        <td class="l">${f.suma ? '<span class="chipe suma">Suma</span>' : ''} <span class="dim">▾</span></td></tr>
+        <tr data-det="${esc(f.k)}" hidden><td colspan="${valTot ? 7 : 6}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th class="l">Cliente</th><th>Unidades</th><th>Bolsas</th><th>Parrillas</th><th class="l">Estado</th></tr></thead><tbody>
+          ${[...f.pres.entries()].sort((a, b) => suma(b[1], 'bolsas') - suma(a[1], 'bolsas')).map(([c, l]) => {
+            const pres = D.presentacionDe(c);
+            return `<tr class="sub-t"><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td><td class="l dim">${n0(l.length)} cliente${l.length === 1 ? '' : 's'}</td>
+              <td>${suma(l, 'unidades') ? n0(suma(l, 'unidades')) : ''}</td><td><b>${n0(suma(l, 'bolsas'))}</b></td><td class="dim">${pres && pres.bxp ? n2(suma(l, 'bolsas') / pres.bxp) : ''}</td><td></td></tr>`
+              + l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => `<tr><td></td><td class="l">${esc(p.cliente || 'sin cliente')}</td><td>${p.unidades ? n0(p.unidades) : ''}</td><td>${n0(p.bolsas)}</td>
+              <td class="dim">${pres && pres.bxp ? n2(p.bolsas / pres.bxp) : ''}</td><td class="l">${chip(p)}</td></tr>`).join('');
+          }).join('')}
         </tbody></table></div></td></tr></tbody>`).join('')}</table>`;
   }
   document.addEventListener('click', (e) => {
@@ -300,7 +316,25 @@
       <div>Pedidos en este equipo: <b>${n0(D.pedidosLista().length)}</b></div>`;
     if (!$('#mesArch').value) $('#mesArch').value = D.hoyISO().slice(0, 7);
     pintarCarpetas();
+    pintarMadres();
+    pintarCrudos();
+    if (D.estado.col.catalogo.promedios && !$('#cruTxt').innerHTML) $('#cruTxt').innerHTML = resumenCrudos(null);
   }
+
+  // ---------- agrupar en clave madre ----------
+  let madreFiltro = '';
+  function pintarMadres() {
+    const m = D.madres(), b = madreFiltro.toLowerCase();
+    const pres = D.presentaciones().filter((p) => !b || (p.cod + ' ' + (p.desc || '') + ' ' + D.madreDe(p.cod)).toLowerCase().includes(b));
+    const claves = [...new Set(D.productos().map((p) => p.clave).concat(D.presentaciones().map((p) => D.madreDe(p.cod))))].filter(Boolean).sort();
+    $('#dlMadres').innerHTML = claves.map((c) => `<option value="${esc(c)}">`).join('');
+    $('#madTabla').innerHTML = `<table><thead><tr><th class="l">Presentación</th><th class="l">Descripción</th><th class="l">Clave madre</th><th class="l"></th></tr></thead><tbody>
+      ${pres.map((p) => `<tr><td class="l"><b>${esc(p.cod)}</b></td><td class="l dim">${esc(p.desc || '')}</td>
+        <td class="l"><input class="inb" style="width:120px;text-align:left" list="dlMadres" data-madre="${esc(p.cod)}" value="${esc(m[p.cod] || '')}" placeholder="${esc(D.madreDe(p.cod))}"></td>
+        <td class="l dim">${m[p.cod] ? 'puesta a mano' : 'la de Producción'}</td></tr>`).join('')}</tbody></table>`;
+  }
+  document.addEventListener('change', (e) => { const t = e.target.closest('[data-madre]'); if (t) { D.fijarMadre(t.dataset.madre, t.value.trim().toUpperCase() === t.value.trim() ? t.value.trim() : t.value.trim()); toast(`${t.dataset.madre} → ${D.madreDe(t.dataset.madre)}`); } });
+  $('#madBuscar').addEventListener('input', (e) => { madreFiltro = e.target.value; pintarMadres(); });
 
   // ---------- precios del sistema y carpeta de respaldos ----------
   async function pintarCarpetas() {
@@ -329,6 +363,40 @@
     } catch (e) { if (e.name !== 'AbortError') $('#preRes').textContent = 'No se pudo: ' + e.message; else $('#preRes').textContent = ''; }
     pintarCarpetas();
   }
+  // ---------- crudos semanales ----------
+  const DIAS_L = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'], ORDEN = [1, 2, 3, 4, 5, 6, 0];
+  async function pintarCrudos() {
+    const st = S.soporta() ? await S.estado('crudos') : { estado: 'no' };
+    $('#cruDir').innerHTML = st.estado === 'sin' ? 'sin elegir' : st.estado === 'no' ? 'este equipo no lee carpetas (hazlo en la laptop)' : `<b>${esc(st.nombre)}</b>${st.estado === 'pedir' ? ' (pide permiso al leer)' : ''}`;
+    $('#btnCruDir').textContent = st.estado === 'sin' ? 'Elegir carpeta' : 'Cambiar carpeta';
+    $('#btnCruDir').disabled = $('#btnCrudos').disabled = !S.soporta();
+    const pr = D.estado.col.catalogo.promedios;
+    $('#cruUlt').innerHTML = pr ? `Última lectura: <b>${esc(new Date(pr.cargado).toLocaleString('es-GT'))}</b> · ${esc(D.fechaCorta(pr.desde))} a ${esc(D.fechaCorta(pr.hasta))}` : 'Todavía no se han leído.';
+  }
+  function resumenCrudos(r) {
+    const pr = D.estado.col.catalogo.promedios;
+    const cods = Object.keys(pr.porCodigo).sort((a, b) => pr.porCodigo[b].reduce((x, y) => x + y, 0) - pr.porCodigo[a].reduce((x, y) => x + y, 0));
+    return `${r ? `Leídos: ${r.archivos.map((a) => `<b>${esc(a.nombre)}</b> (${n0(a.lineas)} líneas${a.verif ? '' : ', <span style="color:var(--am)">sin columna Verificado Fecha: se usó Fecha</span>'})`).join(', ')}.
+      <br><b>${n0(r.clientes)}</b> clientes, <b>${n0(r.conPrecio)}</b> con precios (ya juntos con los de Rutas).${r.sinVerif ? ` ${n0(r.sinVerif)} líneas sin verificar usaron su Fecha.` : ''}<br>` : ''}
+      Días con despacho: ${ORDEN.map((w, i) => `${DIAS_L[i]} <b>${pr.dias[w]}</b>`).join(' · ')}
+      <details style="margin-top:8px"><summary style="cursor:pointer">Promedio por código y día (bolsas) — ${n0(cods.length)} códigos</summary>
+      <div class="tablabox" style="max-height:380px;margin-top:8px"><table><thead><tr><th class="l">Código</th><th class="l">Clave madre</th>${DIAS_L.map((d) => `<th>${d}</th>`).join('')}<th>4 semanas</th></tr></thead><tbody>
+      ${cods.map((c) => { const p = window.Crudos.promedio(pr, c); return `<tr><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pr.desc[c] || '')}</span></td><td class="l dim">${esc(D.madreDe(c))}</td>
+        ${ORDEN.map((w) => `<td>${p[w] ? n0(p[w]) : ''}</td>`).join('')}<td class="dim">${n0(pr.porCodigo[c].reduce((a, b) => a + b, 0))}</td></tr>`; }).join('')}
+      </tbody></table></div></details>
+      <p>Control Producción los ve en <b>Promedios</b> con la misma clave de nube, juntos en su clave, para revisarlos y aplicarlos.</p>`;
+  }
+  $('#btnCrudos').addEventListener('click', async () => {
+    $('#cruTxt').textContent = 'Leyendo crudos…';
+    try {
+      if ((await S.estado('crudos')).estado === 'sin') await S.elegir('crudos');
+      const r = await window.Crudos.leer(true);
+      $('#cruTxt').innerHTML = resumenCrudos(r);
+    } catch (e) { $('#cruTxt').textContent = e.name === 'AbortError' ? '' : 'No se pudo: ' + e.message; }
+    pintarCrudos();
+  });
+  $('#btnCruDir').addEventListener('click', async () => { try { await S.elegir('crudos'); pintarCrudos(); } catch (e) { if (e.name !== 'AbortError') toast(e.message); } });
+
   $('#btnPrecios').addEventListener('click', leerPrecios);
   $('#btnRutasDir').addEventListener('click', async () => { try { await S.elegir('rutas'); await leerPrecios(); } catch (e) { if (e.name !== 'AbortError') toast(e.message); } });
   $('#btnHx').addEventListener('click', async () => { try { const n = await S.elegir('hx'); toast('Carpeta de respaldos: ' + n); pintarCarpetas(); revisarRespaldo(); } catch (e) { if (e.name !== 'AbortError') toast(e.message); } });
@@ -408,10 +476,14 @@
     else if (ui.tab === 'res') pintarResumen();
     else if (ui.tab === 'cli') V.clientes.pintar();
     else if (ui.tab === 'ten') V.tendencias.pintar();
+    else if (ui.tab === 'prep') V.preparacion.pintar();
     else pintarAjustes();
     D.publicarResumen();
   }
-  D.alCambiar(pintar);
+  /* Se repinta una vez por vuelta: un cambio dentro de un «change» que
+     quita el foco no debe reconstruir la pantalla a media edición. */
+  let pinta = null;
+  D.alCambiar(() => { if (pinta) return; pinta = setTimeout(() => { pinta = null; pintar(); }, 0); });
   D.alSync(() => { pintarBanda(); if (ui.tab === 'aju') pintarAjustes(); });
 
   // ---------- instalar, nube al volver, centro de control ----------
@@ -433,5 +505,10 @@
   irA('ped');
   traer();
   /* En la laptop: precios del día y respaldo del mes, sin estorbar. */
-  setTimeout(async () => { if (await S.preciosAlAbrir()) pintar(); revisarRespaldo(); }, 2500);
+  setTimeout(async () => {
+    const c = await window.Crudos.alAbrir();
+    if (c) toast(`Crudos de la semana leídos: ${n0(c.clientes)} clientes, ${n0(Object.keys(c.porCodigo).length)} códigos`);
+    if (await S.preciosAlAbrir() || c) pintar();
+    revisarRespaldo();
+  }, 2500);
 })();

@@ -34,6 +34,7 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="ped" aria-selected="true">Pedidos</button>
     <button role="tab" data-tab="res" aria-selected="false">Resumen del día</button>
+    <button role="tab" data-tab="prep" aria-selected="false">Preparación</button>
     <button role="tab" data-tab="cli" aria-selected="false">Clientes</button>
     <button role="tab" data-tab="ten" aria-selected="false">Tendencias</button>
     <button role="tab" data-tab="aju" aria-selected="false">Ajustes</button>
@@ -82,7 +83,7 @@
   <section class="panel" id="pRes" hidden>
     <div class="card">
       <h3>Resumen del día</h3>
-      <p class="sub">Lo que hay que empacar y entregar ese día, por producto. Toca un producto para ver quién lo pidió.</p>
+      <p class="sub">Lo que hay que empacar y entregar ese día, por clave madre. Toca una clave para ver cada presentación y quién la pidió (la agrupación se cambia en Ajustes).</p>
       <div class="fila">
         <div class="campo"><label for="rFecha">Día de entrega</label><input type="date" id="rFecha"></div>
         <button class="btn sec" type="button" id="btnResExcel">Exportar a Excel</button>
@@ -90,6 +91,17 @@
     </div>
     <div class="kpis" id="kpisRes"></div>
     <div class="tablabox" id="resTabla"></div>
+  </section>
+
+  <!-- ============ PREPARACIÓN ============ -->
+  <section class="panel" id="pPrep" hidden>
+    <div class="card">
+      <h3>Preparación por parrillas</h3>
+      <p class="sub">Para los clientes que se preparan en sus propias parrillas (como BELCA): apunta lo que está listo y la tarjeta dice
+        lo que falta y cuántas parrillas bajar de bodega. Si no se completa, «Despacho parcial» despacha lo preparado y pasa el saldo a otra fecha.</p>
+      <div class="fila"><div class="campo"><label for="prepFecha">Día de entrega</label><input type="date" id="prepFecha"></div></div>
+    </div>
+    <div id="prepCuerpo"></div>
   </section>
 
   <!-- ============ CLIENTES ============ -->
@@ -165,6 +177,20 @@
     </div>
 
     <div class="card">
+      <h3>Crudos semanales (despacho y bodega)</h3>
+      <p class="sub">Los dos crudos de las últimas 4 semanas que guardas los sábados en <code>G:\OneDrive\Documents\Panaderia\Database\Crudos Semanales</code>.
+        De aquí salen <b>clientes y precios</b> para Pedidos y el <b>despacho por día de la semana</b> para los promedios de Control Producción
+        (el día lo manda «Verificado Fecha»; entran cambios y reposiciones; suma de 4 semanas ÷ días con despacho). Se leen solos al abrir Pedidos
+        en la laptop cuando hay archivos nuevos.</p>
+      <div class="lista-k"><div>Carpeta: <span id="cruDir">—</span></div><div id="cruUlt"></div></div>
+      <div class="fila" style="margin-top:8px">
+        <button class="btn" type="button" id="btnCrudos">Leer crudos de la semana</button>
+        <button class="btn sec" type="button" id="btnCruDir">Elegir carpeta</button>
+      </div>
+      <div class="pista" id="cruTxt"></div>
+    </div>
+
+    <div class="card">
       <h3>Respaldos y reportes</h3>
       <p class="sub">Elige tu carpeta de OneDrive (por ejemplo <code>G:\OneDrive\Documents\Panaderia\Database\Pedidos\Hx</code>); la puedes cambiar
         cuando quieras. Ahí se guardan <b>Respaldos</b> (un Excel por mes) y <b>Cortes</b>. Cada Excel trae el detalle con precios y valor,
@@ -184,6 +210,15 @@
     </div>
 
     <div class="card">
+      <h3>Agrupar en clave madre</h3>
+      <p class="sub">El Resumen del día junta las presentaciones en su clave madre (por ejemplo 20CZ5, 16CZ5, 15CZ5 y CZ5Gr en CZ5) y adentro
+        muestra el detalle. Si la casilla está vacía se usa la clave de Producción (en gris). Escribe otra para cambiarla.</p>
+      <div class="fila"><div class="campo"><label for="madBuscar">Buscar</label><input type="search" id="madBuscar" placeholder="código, descripción o clave" style="min-width:220px"></div></div>
+      <datalist id="dlMadres"></datalist>
+      <div class="tablabox" id="madTabla" style="max-height:420px;margin-top:10px"></div>
+    </div>
+
+    <div class="card">
       <h3>Catálogo</h3>
       <div class="lista-k" id="catTxt"></div>
     </div>
@@ -198,7 +233,9 @@
 <script src="js/datos.js"></script>
 <script src="js/util.js"></script>
 <script src="js/sistema.js"></script>
+<script src="js/crudos.js"></script>
 <script src="js/vistas.js"></script>
+<script src="js/preparacion.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

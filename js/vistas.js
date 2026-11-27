@@ -6,7 +6,7 @@
   const app = () => raiz.App;
 
   // =================== CLIENTES ===================
-  const cli = { buscar: '', edit: null, prods: [], fijos: {} };
+  const cli = { buscar: '', edit: null, prods: [], fijos: {}, prep: { activo: false, filas: {} } };
 
   function sinFicha() {
     const con = new Set(D.fichas().map((f) => D.normNom(f.nombre)));
@@ -67,6 +67,7 @@
     cli.edit = id || null;
     cli.prods = f ? (f.productos || []).slice() : [];
     cli.fijos = f ? JSON.parse(JSON.stringify(f.fijos || {})) : {};
+    cli.prep = f && f.prep ? JSON.parse(JSON.stringify(f.prep)) : { activo: false, filas: {} };
     const sis = D.sistema();
     const sisTxt = (cod) => { const c = sis && sis.clientes.find((x) => x[0] === cod); return c ? c[0] + ' — ' + c[1] : (cod || ''); };
     $('#dlgCli').innerHTML = `<form method="dialog" class="dlg">
@@ -96,6 +97,9 @@
         ${f ? `<button class="btn sec" type="button" id="fDePed">Traer de sus pedidos</button>` : ''}
       </div>
       <div id="fProds"></div>
+      <h4>Preparación por parrillas</h4>
+      <label class="sw"><input type="checkbox" id="fPrep" ${cli.prep.activo ? 'checked' : ''}> Este cliente tiene tarjeta de preparación (como BELCA): se prepara en sus parrillas y lo que falta se baja en parrillas de bodega</label>
+      <div id="fPrepT"></div>
       <div class="fila dlg-pie">
         ${f ? '<button class="btn sec peligro" type="button" id="fBorrar">Borrar ficha</button>' : ''}
         <span style="flex:1"></span>
@@ -103,6 +107,7 @@
         <button class="btn" type="button" id="fGuardar">Guardar</button>
       </div></form>`;
     pintarProds();
+    $('#fPrep').onchange = (e) => { cli.prep.activo = e.target.checked; pintarPrepCfg(); };
     const dlg = $('#dlgCli');
     $('#fCancel').onclick = () => dlg.close();
     $('#fAddBtn').onclick = agregarProd;
@@ -124,7 +129,20 @@
     if (!cli.prods.includes(pres.cod)) cli.prods.push(pres.cod);
     $('#fAdd').value = ''; pintarProds();
   }
+  /* Bolsas por parrilla del cliente y de bodega, por producto. */
+  function pintarPrepCfg() {
+    const box = $('#fPrepT'); if (!box) return;
+    if (!cli.prep.activo) { box.innerHTML = ''; return; }
+    if (!cli.prods.length) { box.innerHTML = '<p class="dim">Agrega arriba sus productos.</p>'; return; }
+    box.innerHTML = `<div class="tablabox"><table class="fijos-t"><thead><tr><th class="l">Producto</th><th>En tarjeta</th><th>Bolsas por parrilla del cliente</th><th>Bolsas por parrilla de bodega</th></tr></thead><tbody>
+      ${cli.prods.map((c) => { const r = cli.prep.filas[c] || {}; const pres = D.presentacionDe(c); return `<tr><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td>
+        <td><input type="checkbox" data-pon="${esc(c)}" ${cli.prep.filas[c] ? 'checked' : ''}></td>
+        <td><input class="inb" inputmode="numeric" data-pcli="${esc(c)}" value="${esc(r.cli ?? '')}" placeholder="${pres && pres.bxp ? pres.bxp : ''}"></td>
+        <td><input class="inb" inputmode="numeric" data-pbod="${esc(c)}" value="${esc(r.bod ?? '')}" placeholder="${pres && pres.bxp ? pres.bxp : ''}"></td></tr>`; }).join('')}
+    </tbody></table></div>`;
+  }
   function pintarProds() {
+    pintarPrepCfg();
     const sisCod = ($('#fSis') && $('#fSis').value.split(' — ')[0].trim()) || '';
     const loc = D.preciosLocales()[sisCod], pr = D.preciosDe(sisCod);
     const lista = (loc && loc.lista) || (pr && pr.lista) || {};
@@ -144,6 +162,9 @@
       return;
     }
     if (e.target.id === 'fSis') pintarProds();
+    const on = e.target.closest('[data-pon]'), pc = e.target.closest('[data-pcli]'), pb = e.target.closest('[data-pbod]');
+    if (on) { const c = on.dataset.pon; if (on.checked) { const pres = D.presentacionDe(c); cli.prep.filas[c] = cli.prep.filas[c] || { cli: pres && pres.bxp || 0, bod: pres && pres.bxp || 0 }; } else delete cli.prep.filas[c]; pintarPrepCfg(); }
+    if (pc || pb) { const c = (pc || pb).dataset.pcli || (pc || pb).dataset.pbod; cli.prep.filas[c] = cli.prep.filas[c] || {}; cli.prep.filas[c][pc ? 'cli' : 'bod'] = Math.max(0, Number((pc || pb).value) || 0); pintarPrepCfg(); }
   });
   function guardarEditor() {
     const nombre = $('#fNom').value.trim().replace(/\s+/g, ' ');
@@ -159,6 +180,7 @@
     D.guardarFicha({
       id: cli.edit || undefined, nombre, codSis, contacto: $('#fCont').value.trim(), telefono: $('#fTel').value.trim(), zona: $('#fZona').value.trim(),
       direccion: $('#fDir').value.trim(), camion: $('#fCam').value.trim(), notas: $('#fNota').value.trim(), productos: cli.prods.slice(), fijos,
+      prep: { activo: !!cli.prep.activo, filas: Object.fromEntries(Object.entries(cli.prep.filas).filter(([c]) => cli.prods.includes(c))) },
     });
     if (antes && antes.nombre !== nombre) { const n = D.renombrarCliente(antes.nombre, nombre); if (n) toast(`${n} pedidos cambiaron a ${nombre}`); }
     $('#dlgCli').close();

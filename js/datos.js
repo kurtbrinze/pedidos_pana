@@ -167,6 +167,42 @@
   /* Clientes con fijos para el día de la semana de esa fecha. */
   const fijosDelDia = (iso) => { const w = String(diaSemana(iso)); return fichas().filter((c) => ((c.fijos || {})[w] || []).length).map((c) => ({ ficha: c, claves: c.fijos[w] })); };
 
+  // ---------- clave madre ----------
+  /* Para el resumen del día las presentaciones se juntan en su clave madre
+     (20CZ5, 16CZ5, 15CZ5, CZ5Gr → CZ5). Se parametriza en Ajustes; si no se
+     ha puesto, se usa la clave de Producción de la presentación. */
+  const madres = () => (estado.col.catalogo.madres && estado.col.catalogo.madres.mapa) || {};
+  function madreDe(cod) {
+    if (!cod) return '';
+    const m = madres()[cod];
+    if (m) return m;
+    const pres = presentacionDe(cod);
+    return (pres && pres.clave) || cod;
+  }
+  function fijarMadre(cod, madre) {
+    const mapa = { ...madres() };
+    const v = String(madre || '').trim();
+    if (v) mapa[cod] = v; else delete mapa[cod];
+    estado.col.catalogo.madres = { tipo: 'madres', mapa, _u: ahora() };
+    guardar();
+  }
+
+  // ---------- preparación por parrillas (tarjetas tipo BELCA) ----------
+  /* Lo que se apunta en la tarjeta (parrillas listas y bolsas sueltas) se
+     guarda por cliente y fecha en `prep:<ficha>|<fecha>`, para verlo igual en
+     la laptop y en la tablet. */
+  const prepId = (fichaId, fecha) => 'prep:' + fichaId + '|' + fecha;
+  const prepDe = (fichaId, fecha) => (estado.col.catalogo[prepId(fichaId, fecha)] || {}).v || {};
+  function fijarPrep(fichaId, fecha, cod, campo, valor) {
+    const id = prepId(fichaId, fecha);
+    const cur = estado.col.catalogo[id] || { tipo: 'prep', ficha: fichaId, fecha, v: {} };
+    const v = JSON.parse(JSON.stringify(cur.v || {}));
+    v[cod] = v[cod] || {};
+    if (valor === '' || valor == null) delete v[cod][campo]; else v[cod][campo] = Number(valor) || 0;
+    estado.col.catalogo[id] = { ...cur, v, _u: ahora() };
+    guardar();
+  }
+
   // ---------- precios (de los cierres de Resumen de Rutas) ----------
   /* El crudo del sistema trae el monto facturado por línea: precio = monto /
      cantidad, el más reciente por cliente y código. El índice completo vive
@@ -365,6 +401,7 @@
     presentaciones, presentacionesActivas, presentacionDe, producto, productos, elegir,
     nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
+    madres, madreDe, fijarMadre, prepDe, fijarPrep, nuevoId,
     sistema, preciosLocales, guardarSistema, preciosDe, precioDe, valorDe, guardar, leer, grabar,
     sync, sincronizar, fijarClave, clave, archivoDelMes,
     hayProduccion, catalogoDeProduccion, pedidosDeProduccion,

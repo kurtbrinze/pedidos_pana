@@ -146,6 +146,12 @@ code{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--bg);
 td.sube{color:var(--g)}
 td.baja{color:var(--am)}
 
+/* ---- V.3 ---- */
+th .mini{display:block;font-size:10px;color:var(--tx3);font-weight:500}
+tr.totales td{background:var(--s2)}
+tr.sub-t td{background:rgba(0,210,254,.05)}
+.card.prep{border-color:rgba(201,167,255,.35)}
+
 @media (max-width:640px){
   .top-in{padding:10px 12px;gap:8px}
   .marca span,.chip-sync span{display:none}

@@ -54,3 +54,11 @@ Control Producción usa la **misma clave** para leer los pedidos.
 - **Tendencias**: por semana (normal o Walmart), por cliente y por producto, en bolsas, unidades o quetzales; últimas 4 semanas contra las 4 anteriores; días de la semana en que pide. Junta lo vivo con el archivo mensual de la nube.
 - **Respaldos y cortes**: carpeta de OneDrive elegible y cambiable (`Respaldos\Pedidos_AAAA-MM.xlsx`, `Cortes\Pedidos_corte_…xlsx`). El respaldo del mes anterior se guarda solo el día 1 o la primera vez que se abre la app después en la laptop; si el navegador pide permiso, aparece un aviso con botón. Hojas: Pedidos (con precio y valor), Por cliente, Productos más pedidos, Por semana.
 - **Centro de Control**: el resumen publica por día cada clave con unidades y bolsas, el valor y cuántos van preparados y despachados.
+
+## V.3 — Estado fino, clave madre, preparación por cliente y crudos semanales
+
+- **Pedidos**: la columna Estado muestra sólo el estado de trabajo (Recibido, Preparado, Despachado, Cancelado); el aviso de producción queda en «Producir antes de».
+- **Resumen del día**: agrupado por **clave madre** con el detalle por presentación y cliente. La agrupación se parametriza en Ajustes (registro `madres`); por omisión, la clave de Producción de la presentación.
+- **Preparación**: la tarjeta de BELCA (antes en Control Producción), parametrizable por cliente desde su ficha: bolsas por parrilla del cliente y de bodega por producto. El pedido sale de los pedidos del día; lo apuntado se guarda en `prep:<ficha>|<fecha>`. «Despacho parcial» despacha lo preparado y pasa el saldo a otra fecha (por omisión el siguiente día hábil) como pedido nuevo.
+- **Crudos semanales**: lee los crudos de despacho y bodega de la carpeta Crudos Semanales (SheetJS, `js/vendor`). Junta clientes y precios con los de Rutas (gana el más reciente) y sube `promedios`: suma por código y día de «Verificado Fecha» (con cambios y reposiciones) y días con despacho por día de la semana. Control Producción lo aplica en Promedios.
+

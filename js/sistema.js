@@ -44,12 +44,12 @@
     const h = await handle(k);
     if (!h) return { estado: 'sin' };
     let p = 'prompt';
-    try { p = await h.queryPermission({ mode: k === 'rutas' ? 'read' : 'readwrite' }); } catch (_) {}
+    try { p = await h.queryPermission({ mode: k === 'rutas' || k === 'crudos' ? 'read' : 'readwrite' }); } catch (_) {}
     return { estado: p === 'granted' ? 'ok' : 'pedir', nombre: h.name };
   }
   async function elegir(k) {
     if (!soporta()) throw new Error('Este navegador no permite elegir carpetas. Usa Chrome o Edge en la PC.');
-    const h = await raiz.showDirectoryPicker({ id: 'pedidos_' + k, mode: k === 'rutas' ? 'read' : 'readwrite' });
+    const h = await raiz.showDirectoryPicker({ id: 'pedidos_' + k, mode: k === 'rutas' || k === 'crudos' ? 'read' : 'readwrite' });
     cache[k] = h; await guardarHandle(k, h);
     return h.name;
   }
@@ -57,7 +57,7 @@
   async function obtener(k, pedir) {
     const h = await handle(k);
     if (!h) return null;
-    const modo = { mode: k === 'rutas' ? 'read' : 'readwrite' };
+    const modo = { mode: k === 'rutas' || k === 'crudos' ? 'read' : 'readwrite' };
     let p = await h.queryPermission(modo);
     if (p !== 'granted' && pedir) p = await h.requestPermission(modo);
     return p === 'granted' ? h : null;
@@ -103,16 +103,17 @@
         c.ultimo = f.dia;
         const cant = Number(r[ix.cantidad]) || 0, monto = Number(r[ix.monto]) || 0;
         if (r[ix.tipo] === 'Cambios' || cant <= 0 || monto <= 0) return;
-        const pc = precios[cod] || (precios[cod] = { lista: {}, dia: '' });
-        pc.lista[String(r[ix.codigo]).trim()] = Math.round(monto / cant * 100) / 100;
-        pc.dia = f.dia;
+        const pc = precios[cod] || (precios[cod] = { lista: {}, dias: {}, dia: '' });
+        const c2 = String(r[ix.codigo]).trim();
+        pc.lista[c2] = Math.round(monto / cant * 100) / 100;
+        pc.dias[c2] = f.dia; pc.dia = f.dia;
         lineas++;
       });
     }
-    const lista = Object.values(clientes).map((c) => [c.cod, c.nombre, [...c.rutas].slice(0, 3).join(' · '), c.ultimo])
-      .sort((a, b) => a[1].localeCompare(b[1]));
     const desde = usar[usar.length - 1].slice(0, 10), hasta = usar[0].slice(0, 10);
-    D.guardarSistema({ clientes: lista, precios, desde, hasta, cierres: usar.length });
+    /* Se junta con lo que ya había (crudos semanales): gana el precio más reciente. */
+    raiz.Crudos.juntar({ clientes, precios, desde, hasta, cierres: usar.length });
+    const lista = Object.keys(clientes);
     D.setCfg('preciosLeidos', Date.now());
     return { clientes: lista.length, conPrecio: Object.keys(precios).length, lineas, desde, hasta, cierres: usar.length, carpeta: hx.name };
   }
