@@ -147,6 +147,9 @@ td.sube{color:var(--g)}
 td.baja{color:var(--am)}
 
 /* ---- V.3 ---- */
+.navdia{display:flex;gap:6px;align-items:center}
+.navdia .btn{min-width:38px;padding:0;font-size:20px;line-height:1}
+td.pb{white-space:nowrap}
 th .mini{display:block;font-size:10px;color:var(--tx3);font-weight:500}
 tr.totales td{background:var(--s2)}
 tr.sub-t td{background:rgba(0,210,254,.05)}

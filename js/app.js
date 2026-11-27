@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.3';
+  const VERSION = 'V.3.1';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '' };
@@ -276,20 +276,22 @@
       + kpi('Preparados', n0(ps.filter((p) => p.estado === 'preparado').length) + ' de ' + n0(ps.length))
       + kpi('Despachados', n0(ps.filter((p) => p.estado === 'entregado').length) + ' de ' + n0(ps.length));
     if (!filas.length) { $('#resTabla').innerHTML = `<p class="dim" style="padding:18px">Sin pedidos para el ${esc(D.fechaCorta(iso))}.</p>`; return; }
+    /* Parrillas enteras + bolsas sueltas (sin decimales). */
+    const parrB = (b, pres) => { const bxp = pres && Number(pres.bxp); b = Number(b) || 0; if (!bxp) return ''; const pa = Math.floor(b / bxp), su = Math.round(b - pa * bxp); return `${n0(pa)} + ${n0(su)}`; };
     const chip = (p) => { const t = ETIQ[fino(p)]; return `<span class="chipe ${t[0]}">${esc(t[1])}</span>`; };
     $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Clave madre</th><th class="l">Presentaciones</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
       ${filas.map((f) => `<tbody><tr class="fila-res" data-abre="${esc(f.k)}" style="cursor:pointer">
         <td class="l"><b>${esc(f.k)}</b> <span class="dim">${esc((D.producto(f.k) || {}).alias || '')}</span></td>
-        <td class="l dim">${[...f.pres.entries()].map(([c, l]) => `${esc(c)} <b style="color:var(--tx)">${n0(suma(l, 'bolsas'))}</b>`).join(' · ')}</td>
-        <td>${n0(f.clientes)}</td><td>${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
+        <td class="l">${[...f.pres.keys()].map(esc).join(' · ')}</td>
+        <td>${n0(f.clientes)}</td><td class="dim">${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
         <td class="l">${f.suma ? '<span class="chipe suma">Suma</span>' : ''} <span class="dim">▾</span></td></tr>
-        <tr data-det="${esc(f.k)}" hidden><td colspan="${valTot ? 7 : 6}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th class="l">Cliente</th><th>Unidades</th><th>Bolsas</th><th>Parrillas</th><th class="l">Estado</th></tr></thead><tbody>
+        <tr data-det="${esc(f.k)}" hidden><td colspan="${valTot ? 7 : 6}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th class="l">Cliente</th><th>Unidades</th><th>Bolsas</th><th>Parrillas + bolsas</th><th class="l">Estado</th></tr></thead><tbody>
           ${[...f.pres.entries()].sort((a, b) => suma(b[1], 'bolsas') - suma(a[1], 'bolsas')).map(([c, l]) => {
             const pres = D.presentacionDe(c);
             return `<tr class="sub-t"><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td><td class="l dim">${n0(l.length)} cliente${l.length === 1 ? '' : 's'}</td>
-              <td>${suma(l, 'unidades') ? n0(suma(l, 'unidades')) : ''}</td><td><b>${n0(suma(l, 'bolsas'))}</b></td><td class="dim">${pres && pres.bxp ? n2(suma(l, 'bolsas') / pres.bxp) : ''}</td><td></td></tr>`
-              + l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => `<tr><td></td><td class="l">${esc(p.cliente || 'sin cliente')}</td><td>${p.unidades ? n0(p.unidades) : ''}</td><td>${n0(p.bolsas)}</td>
-              <td class="dim">${pres && pres.bxp ? n2(p.bolsas / pres.bxp) : ''}</td><td class="l">${chip(p)}</td></tr>`).join('');
+              <td class="dim">${suma(l, 'unidades') ? n0(suma(l, 'unidades')) : ''}</td><td><b>${n0(suma(l, 'bolsas'))}</b></td><td class="pb">${parrB(suma(l, 'bolsas'), pres)}</td><td></td></tr>`
+              + l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => `<tr><td></td><td class="l">${esc(p.cliente || 'sin cliente')}</td><td class="dim">${p.unidades ? n0(p.unidades) : ''}</td><td><b>${n0(p.bolsas)}</b></td>
+              <td class="pb dim">${parrB(p.bolsas, pres)}</td><td class="l">${chip(p)}</td></tr>`).join('');
           }).join('')}
         </tbody></table></div></td></tr></tbody>`).join('')}</table>`;
   }
@@ -298,6 +300,8 @@
     const d = document.querySelector(`tr[data-det="${CSS.escape(f.dataset.abre)}"]`); if (d) d.hidden = !d.hidden;
   });
   $('#rFecha').addEventListener('change', (e) => { ui.rFecha = e.target.value; pintar(); });
+  $('#rAnt').addEventListener('click', () => { ui.rFecha = D.sumarDias(diaResumen(), -1); pintar(); });
+  $('#rSig').addEventListener('click', () => { ui.rFecha = D.sumarDias(diaResumen(), 1); pintar(); });
   $('#btnResExcel').addEventListener('click', () => { const iso = diaResumen(); bajarExcel(pedidosDelDia(iso), `pedidos ${iso}.xlsx`); });
 
   // ---------- ajustes ----------

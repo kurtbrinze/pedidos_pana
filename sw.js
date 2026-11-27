@@ -1,7 +1,7 @@
 /* Guarda la app para que abra sin señal. Sólo borra sus propias copias
    (prefijo 'pedidos-'): dentro del Centro de Control comparte sitio con otras
    apps. La nube (/api/) nunca se guarda. */
-const CACHE = 'pedidos-V.3';
+const CACHE = 'pedidos-V.3.1';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './css/app.css', './js/jszip.min.js', './js/catalogo.js',
   './js/excel.js', './js/datos.js', './js/util.js', './js/sistema.js', './js/crudos.js', './js/vistas.js', './js/preparacion.js', './js/app.js', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())); });

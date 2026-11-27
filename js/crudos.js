@@ -102,7 +102,7 @@
   function calcular(lecturas) {
     const lineas = lecturas.flatMap((l) => l.lineas);
     // despacho por código y día de la semana (0 = domingo)
-    const porCodigo = {}, desc = {}, diasSet = [0, 1, 2, 3, 4, 5, 6].map(() => new Set());
+    const porCodigo = {}, desc = {}, diasSet = [0, 1, 2, 3, 4, 5, 6].map(() => new Set()), diasCodSet = {};
     let desde = '', hasta = '', sinVerif = 0;
     lineas.forEach((l) => {
       if (l.sinVerif) sinVerif++;
@@ -110,11 +110,15 @@
       diasSet[w].add(l.dia);
       const v = porCodigo[l.codigo] || (porCodigo[l.codigo] = [0, 0, 0, 0, 0, 0, 0]);
       v[w] += l.cantidad;
+      /* Como la columna AJ de PROM_VD: días de ese día de la semana en que salió ESTE código. */
+      const dc = diasCodSet[l.codigo] || (diasCodSet[l.codigo] = [0, 1, 2, 3, 4, 5, 6].map(() => new Set()));
+      if (l.cantidad) dc[w].add(l.dia);
       if (l.descripcion) desc[l.codigo] = l.descripcion;
       if (!desde || l.dia < desde) desde = l.dia;
       if (!hasta || l.dia > hasta) hasta = l.dia;
     });
     const dias = diasSet.map((s) => s.size);
+    const diasCod = Object.fromEntries(Object.entries(diasCodSet).map(([c, a]) => [c, a.map((s) => s.size)]));
     // clientes y precios (gana el más reciente)
     const clientes = {}, precios = {};
     lineas.slice().sort((a, b) => (a.dia < b.dia ? -1 : 1)).forEach((l) => {
@@ -125,7 +129,7 @@
       const p = precios[l.cliente] || (precios[l.cliente] = { lista: {}, dias: {}, dia: '' });
       p.lista[l.codigo] = Math.round(l.monto / l.cantidad * 100) / 100; p.dias[l.codigo] = l.dia; p.dia = l.dia;
     });
-    return { lineas: lineas.length, sinVerif, desde, hasta, dias, porCodigo, desc, clientes, precios };
+    return { lineas: lineas.length, sinVerif, desde, hasta, dias, diasCod, porCodigo, desc, clientes, precios };
   }
 
   /* Junta clientes y precios con los que ya había (cierres de Rutas u otras semanas). */
@@ -162,8 +166,8 @@
     guardarClientesPrecios(r);
     D.estado.col.catalogo.promedios = {
       tipo: 'promedios', cargado: new Date().toISOString(), archivos: lecturas.map((l) => l.nombre), desde: r.desde, hasta: r.hasta,
-      dias: r.dias, porCodigo: r.porCodigo, desc: r.desc, lineas: r.lineas, sinVerif: r.sinVerif,
-      regla: 'Suma de las 4 semanas por día de Verificado Fecha (incluye cambios y reposiciones) ÷ días con despacho de ese día de la semana.',
+      dias: r.dias, diasCod: r.diasCod, porCodigo: r.porCodigo, desc: r.desc, lineas: r.lineas, sinVerif: r.sinVerif,
+      regla: 'Suma de las 4 semanas por día de Verificado Fecha (incluye cambios y reposiciones) ÷ días de ese día de la semana en que salió el código (como AJ de PROM_VD).',
       _u: Date.now(),
     };
     D.guardar();
@@ -183,7 +187,8 @@
   /** Promedio por código y día (0 = domingo), como PROM_VD. */
   function promedio(rec, cod) {
     const s = (rec.porCodigo || {})[cod] || [0, 0, 0, 0, 0, 0, 0];
-    return s.map((v, w) => (rec.dias[w] ? v / rec.dias[w] : 0));
+    const d = (rec.diasCod || {})[cod] || rec.dias;
+    return s.map((v, w) => (d[w] ? v / d[w] : 0));
   }
 
   raiz.Crudos = { leer, alAbrir, promedio, juntar: guardarClientesPrecios, _calcular: calcular, _leerHoja: leerHoja };

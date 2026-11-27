@@ -70,8 +70,8 @@
       ${hay ? `<div class="fila" style="margin-top:10px">
         <button class="btn sec" type="button" data-pacc="prep">Marcar preparado</button>
         <button class="btn sec" type="button" data-pacc="todo" ${faltaTot ? 'title="Despacha todo el pedido aunque falte"' : ''}>Despachar completo</button>
-        <button class="btn" type="button" data-pacc="parcial" ${listoTot && faltaTot ? '' : 'disabled'}>Despacho parcial…</button>
-        <span class="dim" style="font-size:12.5px">${faltaTot ? `Faltan <b>${n2(faltaTot)}</b> bolsas.` : listoTot ? 'Completo.' : ''}</span>
+        <button class="btn" type="button" data-pacc="parcial" ${faltaTot ? '' : 'disabled'} title="Despacha lo apuntado como listo y pasa lo que falta a otra fecha">Despacho parcial…</button>
+        <span class="dim" style="font-size:12.5px">${!faltaTot ? (listoTot ? 'Completo: no hay saldo.' : '') : listoTot ? `Faltan <b>${n2(faltaTot)}</b> bolsas: «Despacho parcial» despacha las ${n2(listoTot)} listas y pasa el saldo a otra fecha.` : `Faltan <b>${n2(faltaTot)}</b> bolsas. Apunta las parrillas listas y bolsas sueltas; lo que no apuntes pasa completo al saldo.`}</span>
       </div>` : ''}
     </div>`;
   }
@@ -128,6 +128,7 @@
     if (e.target.id === 'prepFecha') { st.fecha = e.target.value || fechaPorDefecto(); pintar(); }
   });
   document.addEventListener('click', (e) => {
+    if (e.target.id === 'pAnt' || e.target.id === 'pSig') { st.fecha = D.sumarDias(st.fecha || fechaPorDefecto(), e.target.id === 'pAnt' ? -1 : 1); pintar(); return; }
     if (e.target.id === 'prepBelca') {
       const cur = D.fichaDe('BELCA');
       const filas = { '10PM3': { cli: 6, bod: 6 }, '10HM5': { cli: 9, bod: 8 } };

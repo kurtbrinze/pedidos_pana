@@ -85,7 +85,7 @@
       <h3>Resumen del día</h3>
       <p class="sub">Lo que hay que empacar y entregar ese día, por clave madre. Toca una clave para ver cada presentación y quién la pidió (la agrupación se cambia en Ajustes).</p>
       <div class="fila">
-        <div class="campo"><label for="rFecha">Día de entrega</label><input type="date" id="rFecha"></div>
+        <div class="campo"><label for="rFecha">Día de entrega</label><div class="navdia"><button class="btn sec" type="button" id="rAnt" aria-label="Día anterior">‹</button><input type="date" id="rFecha"><button class="btn sec" type="button" id="rSig" aria-label="Día siguiente">›</button></div></div>
         <button class="btn sec" type="button" id="btnResExcel">Exportar a Excel</button>
       </div>
     </div>
@@ -99,7 +99,7 @@
       <h3>Preparación por parrillas</h3>
       <p class="sub">Para los clientes que se preparan en sus propias parrillas (como BELCA): apunta lo que está listo y la tarjeta dice
         lo que falta y cuántas parrillas bajar de bodega. Si no se completa, «Despacho parcial» despacha lo preparado y pasa el saldo a otra fecha.</p>
-      <div class="fila"><div class="campo"><label for="prepFecha">Día de entrega</label><input type="date" id="prepFecha"></div></div>
+      <div class="fila"><div class="campo"><label for="prepFecha">Día de entrega</label><div class="navdia"><button class="btn sec" type="button" id="pAnt" aria-label="Día anterior">‹</button><input type="date" id="prepFecha"><button class="btn sec" type="button" id="pSig" aria-label="Día siguiente">›</button></div></div></div>
     </div>
     <div id="prepCuerpo"></div>
   </section>
