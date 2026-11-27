@@ -1,0 +1,286 @@
+/* Datos de Pedidos: el estado en el navegador, el catálogo, la nube y el
+   traspaso desde Control Producción.
+
+   Un pedido es producto comprometido para una fecha, un cliente y una
+   presentación. Tiene la misma forma que tenía dentro de Producción, para que
+   Producción lo siga leyendo sin cambiar su cálculo. La mayoría es preventa de
+   todos los días, que el promedio de venta ya contiene: sólo los marcados con
+   `cuenta` («Suma al sugerido») entran al cálculo de producción.
+
+   Cada registro lleva `_u` (hora del último cambio): la nube mezcla por
+   registro y gana el más nuevo, así varios equipos capturan a la vez. */
+(function (raiz) {
+  'use strict';
+  const F = raiz.CatalogoFabrica;
+  const K = 'pedpana.';
+  const leer = (k, d) => { try { const v = localStorage.getItem(K + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
+  const grabar = (k, v) => { try { localStorage.setItem(K + k, JSON.stringify(v)); return true; } catch (_) { return false; } };
+  const cfg = (k, d = '') => { try { const v = localStorage.getItem(K + k); return v == null ? d : v; } catch (_) { return d; } };
+  const setCfg = (k, v) => { try { v == null ? localStorage.removeItem(K + k) : localStorage.setItem(K + k, String(v)); } catch (_) {} };
+
+  const COLS = ['pedidos', 'catalogo'];
+  const estado = { col: leer('col', null) || { pedidos: {}, catalogo: {} } };
+  COLS.forEach((c) => { estado.col[c] = estado.col[c] || {}; });
+
+  let alCambiar = () => {};
+  let cambios = 0;   // sube con cada cambio local: si cambia mientras se sube, se vuelve a subir
+  const ahora = () => Date.now();
+  function guardar(local) {
+    grabar('col', estado.col);
+    if (!local) { setCfg('pendiente', '1'); cambios++; programarSubida(); }
+    alCambiar();
+  }
+
+  // ---------- fechas ----------
+  const pad = (n) => String(n).padStart(2, '0');
+  const isoDe = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const hoyISO = () => isoDe(new Date());
+  function sumarDias(iso, n) { const [y, m, d] = iso.split('-').map(Number); return isoDe(new Date(y, m - 1, d + n, 12)); }
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  function fechaCorta(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    const f = new Date(y, m - 1, d, 12);
+    return DIAS[f.getDay()].slice(0, 3).toUpperCase() + ' ' + pad(d) + '/' + pad(m);
+  }
+
+  // ---------- catálogo ----------
+  /* Las presentaciones de fábrica con lo que se trajo de Producción encima
+     (registros `pres:<cod>`), y los productos de Producción (`prod:<clave>`)
+     con su alias, rendimiento en bolsas por quintal y anticipación. */
+  let presMemo = null, presFirma = '';
+  function presentaciones() {
+    const recs = Object.values(estado.col.catalogo).filter((r) => r && r.tipo === 'pres');
+    const firma = recs.map((r) => r.cod + r._u).join('|');
+    if (presMemo && firma === presFirma) return presMemo;
+    const out = F.PRESENTACIONES.map((p) => ({ ...p }));
+    const porCod = new Map(out.map((p) => [p.cod, p]));
+    recs.forEach((r) => {
+      const { tipo, _u, ...v } = r;
+      const vieja = porCod.get(v.cod);
+      if (vieja) Object.assign(vieja, v); else { const n = { desc: '', uxb: 1, bxp: 0, clave: '', ...v }; out.push(n); porCod.set(n.cod, n); }
+    });
+    const orden = new Map(F.ORDEN_PREVENTA.map((c, i) => [c, i]));
+    out.sort((a, b) => (orden.has(a.cod) ? orden.get(a.cod) : 999) - (orden.has(b.cod) ? orden.get(b.cod) : 999));
+    presFirma = firma; presMemo = out;
+    return out;
+  }
+  const presentacionDe = (cod) => presentaciones().find((p) => p.cod === cod) || null;
+  const presentacionesActivas = () => presentaciones().filter((p) => p.activa !== false);
+  const producto = (clave) => estado.col.catalogo['prod:' + clave] || null;
+  const productos = () => Object.values(estado.col.catalogo).filter((r) => r && r.tipo === 'prod');
+
+  /* Lo que se teclea en «Producto»: el código de una presentación, o una
+     clave de Producción sola (se pide en bolsas de la clave). */
+  function elegir(txt) {
+    const t = String(txt || '').trim();
+    if (!t) return null;
+    const pres = presentacionDe(t) || presentaciones().find((p) => p.cod.toLowerCase() === t.toLowerCase());
+    if (pres) return { pres, clave: pres.clave || '' };
+    const prod = producto(t) || productos().find((p) => p.clave.toLowerCase() === t.toLowerCase());
+    if (prod) return { pres: null, clave: prod.clave };
+    return null;
+  }
+
+  // ---------- pedidos ----------
+  const nuevoId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  function nuevoPedido({ fecha, cliente, clave, bolsas, nota, codigo, unidades, cuenta, pidio }) {
+    const id = nuevoId();
+    const pres = codigo ? presentacionDe(codigo) : null;
+    const uni = Math.max(0, Math.round(Number(unidades) || 0));
+    const bol = bolsas != null && bolsas !== ''
+      ? Math.max(0, Math.round(Number(bolsas) || 0))
+      : (pres && pres.uxb > 0 ? Math.ceil(uni / pres.uxb) : uni);
+    const p = {
+      id, fecha, cliente: String(cliente || '').trim(),
+      clave: clave || (pres ? pres.clave : '') || '',
+      codigo: String(codigo || '').trim(),
+      unidades: uni, bolsas: bol,
+      pidio: ['uni', 'bol', 'parr'].includes(pidio) ? pidio : 'bol',
+      cuenta: !!cuenta, estado: 'pendiente', nota: String(nota || '').trim(),
+      creado: new Date().toISOString(), _u: ahora(),
+    };
+    estado.col.pedidos[id] = p;
+    guardar();
+    return p;
+  }
+  function cambiar(id, campos) {
+    const p = estado.col.pedidos[id];
+    if (!p) return null;
+    Object.assign(p, campos, { _u: ahora() });
+    guardar();
+    return p;
+  }
+  /* Borrar deja una marca: sin ella la nube lo devolvería en la siguiente
+     mezcla. La marca sale sola con el archivo del mes. */
+  const borrar = (id) => cambiar(id, { borrado: true, estado: 'cancelado' });
+
+  const pedidosLista = () => Object.values(estado.col.pedidos)
+    .filter((p) => p && !p.borrado && p.fecha && (p.clave || p.codigo))
+    .sort((a, b) => (a.fecha === b.fecha ? String(a.cliente).localeCompare(String(b.cliente)) : a.fecha.localeCompare(b.fecha)));
+  function estadoPedido(p, hoy) {
+    const h = hoy || hoyISO();
+    if (p.estado === 'entregado') return 'entregado';
+    if (p.estado === 'cancelado') return 'cancelado';
+    return p.fecha < h ? 'vencido' : 'pendiente';
+  }
+  const pedidosVivos = (hoy) => pedidosLista().filter((p) => estadoPedido(p, hoy) === 'pendiente');
+  const clientes = () => [...new Set(pedidosLista().map((p) => p.cliente).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  /* Días antes de la entrega en que hay que producirlo (de Producción). */
+  const anticipacion = (clave) => Math.max(0, Number((producto(clave) || {}).anticip) || 0);
+
+  /* Lo cerrado hace más de ocho días sale del estado vivo, igual que en la
+     nube (que lo pasa al archivo del mes). */
+  const DIAS_VIVOS = 8;
+  function podar() {
+    const corte = sumarDias(hoyISO(), -DIAS_VIVOS);
+    let n = 0;
+    for (const [id, p] of Object.entries(estado.col.pedidos)) {
+      if (p && p.fecha && p.fecha < corte && (p.estado === 'entregado' || p.estado === 'cancelado' || p.borrado)) { delete estado.col.pedidos[id]; n++; }
+    }
+    return n;
+  }
+
+  // ---------- nube ----------
+  const API = './api/sync';
+  const clave = () => cfg('clave');
+  const sync = { estado: 'apagada', ultima: Number(cfg('ultima', '0')) || 0, error: '' };
+  let alSync = () => {};
+  let corriendo = null, temporizador = null;
+  function programarSubida() {
+    if (!clave()) return;
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => sincronizar(), 1500);
+  }
+  function mezclarLocal(remota) {
+    if (!remota) return;
+    for (const c of COLS) {
+      const src = remota[c] || {};
+      for (const id of Object.keys(src)) {
+        const r = src[id], cur = estado.col[c][id];
+        if (r && (!cur || (r._u || 0) > (cur._u || 0))) estado.col[c][id] = r;
+      }
+    }
+  }
+  async function sincronizar() {
+    if (!clave()) { sync.estado = 'apagada'; alSync(); return; }
+    if (corriendo) return corriendo;
+    corriendo = (async () => {
+      sync.estado = 'trabajando'; sync.error = ''; alSync();
+      try {
+        const pend = cfg('pendiente') === '1';
+        const marca = cambios;
+        const r = await fetch(API, pend
+          ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pedidos-Key': clave() }, body: JSON.stringify({ col: estado.col }) }
+          : { headers: { 'X-Pedidos-Key': clave() }, cache: 'no-store' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+        mezclarLocal(j.data && j.data.col);
+        if (pend) {
+          /* La nube ya devolvió todo mezclado (y sin lo archivado): lo de
+             aquí que no vino de vuelta y está cerrado y viejo, sale. */
+          podar();
+          if (cambios === marca) setCfg('pendiente', null); else programarSubida();
+        }
+        grabar('col', estado.col);
+        sync.estado = 'ok'; sync.ultima = Date.now(); setCfg('ultima', sync.ultima);
+        alCambiar();
+      } catch (e) {
+        sync.estado = 'error'; sync.error = String(e.message || e);
+      } finally { corriendo = null; alSync(); }
+    })();
+    return corriendo;
+  }
+  function fijarClave(k) {
+    setCfg('clave', String(k || '').trim() || null);
+    if (clave()) { setCfg('pendiente', '1'); return sincronizar(); }
+    sync.estado = 'apagada'; alSync();
+  }
+  async function archivoDelMes(mes) {
+    const r = await fetch(API + '?archivo=' + encodeURIComponent(mes), { headers: { 'X-Pedidos-Key': clave() }, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+    return (j.data && j.data.pedidos) || {};
+  }
+
+  // ---------- traspaso desde Control Producción ----------
+  /* Dentro del Centro de Control, Producción y Pedidos se sirven desde el
+     mismo sitio, así que Pedidos puede leer lo que Producción guardó en este
+     equipo (claves panprod_*). */
+  const leerProd = (k) => { try { const v = localStorage.getItem('panprod_' + k); return v == null ? null : JSON.parse(v); } catch (_) { return null; } };
+  const hayProduccion = () => !!leerProd('params');
+  function catalogoDeProduccion() {
+    const P = leerProd('params');
+    if (!P) return 0;
+    let n = 0;
+    const poner = (id, rec) => {
+      const cur = estado.col.catalogo[id];
+      const { _u, ...sinU } = cur || {};
+      if (cur && JSON.stringify(sinU) === JSON.stringify(rec)) return;
+      estado.col.catalogo[id] = { ...rec, _u: ahora() }; n++;
+    };
+    const base = (P.pedidos || {}).anticipacion;
+    Object.entries(P.prod || {}).forEach(([cl, f]) => {
+      const fam = (P.familias || {})[f.familia] || {};
+      const ant = fam.anticipacion != null ? fam.anticipacion : base;
+      poner('prod:' + cl, { tipo: 'prod', clave: cl, alias: f.alias || '', rend: Number(f.rend) || 0, uxb: Number(f.uxb) || 0, anticip: Math.max(0, Number(ant) || 0) });
+    });
+    (P.presentacionesPropias || []).forEach((v) => { if (v && v.cod) poner('pres:' + v.cod, { tipo: 'pres', ...v }); });
+    if (n) guardar();
+    return n;
+  }
+  function pedidosDeProduccion() {
+    const vivos = leerProd('pedidos') || {};
+    const viejos = leerProd('pedidosViejos') || {};
+    let nuevos = 0;
+    [viejos, vivos].forEach((fuente) => Object.values(fuente).forEach((p) => {
+      if (!p || !p.id || estado.col.pedidos[p.id]) return;
+      estado.col.pedidos[p.id] = { ...p, _u: Date.parse(p.creado || '') || ahora() };
+      nuevos++;
+    }));
+    if (nuevos) guardar();
+    return { nuevos, vivos: Object.keys(vivos).length, viejos: Object.keys(viejos).length };
+  }
+
+  // ---------- resumen para el Centro de Control ----------
+  let resumenPrevio = '';
+  function publicarResumen() {
+    try {
+      const hoy = hoyISO();
+      const dia = (iso) => {
+        const ps = pedidosLista().filter((p) => p.fecha === iso && estadoPedido(p) !== 'cancelado');
+        const porProd = {};
+        ps.forEach((p) => { const k = p.codigo || p.clave; porProd[k] = (porProd[k] || 0) + (Number(p.bolsas) || 0); });
+        return {
+          fecha: iso, pedidos: ps.length, clientes: new Set(ps.map((p) => p.cliente)).size,
+          bolsas: ps.reduce((a, p) => a + (Number(p.bolsas) || 0), 0),
+          entregados: ps.filter((p) => p.estado === 'entregado').length,
+          suman: ps.filter((p) => p.cuenta).length,
+          top: Object.entries(porProd).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, b]) => ({ prod: k, bolsas: b })),
+        };
+      };
+      const datos = {
+        dias: [dia(hoy), dia(sumarDias(hoy, 1))],
+        vencidos: pedidosLista().filter((p) => estadoPedido(p) === 'vencido').length,
+        pendientes: pedidosVivos().length,
+        suman: pedidosVivos().filter((p) => p.cuenta).length,
+      };
+      const firma = JSON.stringify(datos);
+      if (firma === resumenPrevio) return;
+      resumenPrevio = firma;
+      const msg = { v: 1, app: 'pedidos', actualizado: new Date().toISOString(), datos };
+      localStorage.setItem('cc.insight.pedidos', JSON.stringify(msg));
+      if (window.parent !== window) window.parent.postMessage({ tipo: 'cc:insight', id: 'pedidos', insight: msg }, '*');
+    } catch (_) { /* el resumen nunca debe romper la app */ }
+  }
+
+  raiz.Datos = {
+    estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta,
+    presentaciones, presentacionesActivas, presentacionDe, producto, productos, elegir,
+    nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, pedidosVivos, clientes, anticipacion,
+    sync, sincronizar, fijarClave, clave, archivoDelMes,
+    hayProduccion, catalogoDeProduccion, pedidosDeProduccion,
+    publicarResumen,
+    alCambiar: (fn) => { alCambiar = fn; }, alSync: (fn) => { alSync = fn; },
+  };
+})(window);

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0E17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pedidos">
+<title>Pedidos · Rinze Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="rz" x1="10%" y1="10%" x2="90%" y2="90%"><stop offset="0%" stop-color="#68FF6B"/><stop offset="45%" stop-color="#00FF88"/><stop offset="100%" stop-color="#00C4FF"/></linearGradient>
+</defs></svg>
+
+<header class="top">
+  <div class="top-in">
+    <div class="marca">
+      <svg viewBox="62 42 216 266" aria-hidden="true"><g transform="translate(55,45)" fill="none" stroke="url(#rz)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M35 25L135 25A68 68 0 0 1 135 161L122 161L195 235L152 235L88 168L58 168L58 235L35 235L35 142L85 142"/><path d="M85 68L132 68A26 26 0 0 1 132 120L95 120"/><path d="M35 102L35 25L85 142"/></g></svg>
+      <div><b>Pedidos</b><span>RINZE STUDIO</span></div>
+    </div>
+    <div class="der">
+      <span class="chip-sync" id="chipSync"><i></i><span>Sin nube</span></span>
+      <button class="btn sec mini" id="btnInstalar" hidden>Instalar app</button>
+      <span class="ver" id="ver"></span>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="ped" aria-selected="true">Pedidos</button>
+    <button role="tab" data-tab="res" aria-selected="false">Resumen del día</button>
+    <button role="tab" data-tab="aju" aria-selected="false">Ajustes</button>
+  </nav>
+</header>
+
+<main>
+  <div id="banda"></div>
+
+  <!-- ============ PEDIDOS ============ -->
+  <section class="panel" id="pPed">
+    <div class="card">
+      <h3>Nuevo pedido</h3>
+      <p class="sub">Captúralo como venga —en unidades, bolsas o parrillas— y la app hace la conversión.
+        La preventa de todos los días ya está dentro del promedio de venta de Control Producción, así que
+        <b>no mueve el cálculo</b>: sólo lo que marques con «Suma al sugerido» se cuenta de más.</p>
+      <div class="fila">
+        <div class="campo"><label for="pdFecha">Día de entrega</label><input type="date" id="pdFecha"></div>
+        <div class="campo"><label for="pdCliente">Cliente</label>
+          <input type="text" id="pdCliente" list="pdClientes" autocomplete="off" placeholder="a quién se le entrega" style="min-width:190px">
+          <datalist id="pdClientes"></datalist></div>
+        <div class="campo"><label for="pdProd">Producto</label>
+          <input type="text" id="pdProd" list="pdProds" autocomplete="off" spellcheck="false" placeholder="código o clave" style="min-width:160px">
+          <datalist id="pdProds"></datalist></div>
+        <div class="campo"><label for="pdCant">Cantidad</label><input type="number" id="pdCant" inputmode="decimal" min="0" step="any" style="width:120px"></div>
+        <div class="campo"><label for="pdUnidad">En</label><select id="pdUnidad" style="min-width:120px"></select></div>
+        <label class="sw" title="Sólo los marcados suman al sugerido de producción"><input type="checkbox" id="pdCuenta"> Suma al sugerido</label>
+        <button class="btn" id="btnAgregar" type="button">Agregar</button>
+      </div>
+      <div class="pista" id="pdPista"></div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+    <div id="avisos"></div>
+    <div class="fila" style="margin-bottom:10px;align-items:center">
+      <span id="filtros" class="fila" style="gap:6px"></span>
+      <div class="campo" style="margin-left:auto"><label for="fFecha">Ver sólo un día</label><input type="date" id="fFecha"></div>
+      <button class="btn sec mini" type="button" id="btnFechaNo" hidden>Ver todos</button>
+      <button class="btn sec" type="button" id="btnExcel">Exportar a Excel</button>
+    </div>
+    <div class="tablabox"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+
+  <!-- ============ RESUMEN ============ -->
+  <section class="panel" id="pRes" hidden>
+    <div class="card">
+      <h3>Resumen del día</h3>
+      <p class="sub">Lo que hay que empacar y entregar ese día, por producto. Toca un producto para ver quién lo pidió.</p>
+      <div class="fila">
+        <div class="campo"><label for="rFecha">Día de entrega</label><input type="date" id="rFecha"></div>
+        <button class="btn sec" type="button" id="btnResExcel">Exportar a Excel</button>
+      </div>
+    </div>
+    <div class="kpis" id="kpisRes"></div>
+    <div class="tablabox" id="resTabla"></div>
+  </section>
+
+  <!-- ============ AJUSTES ============ -->
+  <section class="panel" id="pAju" hidden>
+    <div class="card">
+      <h3>Sincronizar entre equipos</h3>
+      <p class="sub">Con la misma clave en la laptop, la tablet y el celular, todos ven los mismos pedidos. Se mezcla por
+        pedido: si dos equipos capturan a la vez, se conservan los dos. Control Producción lee los pedidos de aquí con esta misma clave.</p>
+      <div class="fila">
+        <div class="campo"><label for="clave">Clave de sincronización (8 caracteres o más)</label>
+          <input type="password" id="clave" autocomplete="off" style="min-width:260px"></div>
+        <button class="btn" type="button" id="btnClave">Guardar clave</button>
+        <button class="btn sec" type="button" id="btnSync">Sincronizar ahora</button>
+      </div>
+      <p class="pista" id="syncTxt"></p>
+    </div>
+
+    <div class="card">
+      <h3>Traer de Control Producción</h3>
+      <p class="sub">Los pedidos vivían dentro de Control Producción. Esto los copia aquí, también los ya cerrados que guardaba
+        este equipo, y trae el catálogo (presentaciones, claves, rendimientos y anticipación). Hazlo una vez <b>en cada equipo</b>
+        donde capturabas pedidos, abriendo esta app desde el Centro de Control. No borra nada de Producción.</p>
+      <div class="fila">
+        <button class="btn" type="button" id="btnTraer">Traer pedidos y catálogo</button>
+        <button class="btn sec" type="button" id="btnCatalogo">Sólo actualizar catálogo</button>
+      </div>
+      <p class="pista" id="traerTxt"></p>
+    </div>
+
+    <div class="card">
+      <h3>Archivo</h3>
+      <p class="sub">Los pedidos entregados o cancelados de hace más de 8 días se guardan en la nube por mes, para que la app
+        siga ligera. Aquí los puedes bajar a Excel.</p>
+      <div class="fila">
+        <div class="campo"><label for="mesArch">Mes</label><input type="month" id="mesArch" style="background:var(--bg);border:1px solid var(--line2);border-radius:9px;padding:8px 10px;min-height:38px"></div>
+        <button class="btn sec" type="button" id="btnArch">Bajar ese mes a Excel</button>
+      </div>
+      <p class="pista" id="archTxt"></p>
+    </div>
+
+    <div class="card">
+      <h3>Catálogo</h3>
+      <div class="lista-k" id="catTxt"></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="js/jszip.min.js"></script>
+<script src="js/catalogo.js"></script>
+<script src="js/excel.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
