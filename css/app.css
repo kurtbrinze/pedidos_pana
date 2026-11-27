@@ -12,7 +12,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-.top{position:sticky;top:0;z-index:20;background:rgba(10,14,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--rz-bg,#0D0F12) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .top-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 18px}
 .marca{display:flex;align-items:center;gap:10px}
 .marca svg{width:34px;height:auto}
@@ -73,15 +73,15 @@ td.acc .btn{margin-left:4px;display:inline-flex}
 .inb{width:84px;text-align:right;min-height:30px;padding:4px 8px;background:var(--bg);border:1px solid var(--line2);border-radius:8px;outline:none}
 .inb:focus{border-color:var(--c)}
 .chipe{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--tx2);white-space:nowrap}
-.chipe.pend{color:var(--c);border-color:rgba(0,210,254,.4)}
+.chipe.pend{color:var(--c);border-color:color-mix(in srgb,var(--rz-tx,#F3F4F6) 40%,transparent)}
 .chipe.hoy{color:#04120B;background:var(--grad);border-color:transparent}
 .chipe.venc{color:var(--am);border-color:rgba(245,179,1,.45)}
-.chipe.entr{color:var(--g);border-color:rgba(0,255,136,.35)}
+.chipe.entr{color:var(--g);border-color:color-mix(in srgb,var(--rz-tx,#F3F4F6) 35%,transparent)}
 .chipe.canc{color:var(--tx3)}
 .chipe.suma{color:#ffb86b;border-color:rgba(255,184,107,.45)}
 details.det summary{cursor:pointer;list-style:none}
 details.det summary::-webkit-details-marker{display:none}
-details.det[open] > summary td{background:rgba(0,210,254,.05)}
+details.det[open] > summary td{background:color-mix(in srgb,var(--rz-tx,#F3F4F6) 5%,transparent)}
 .detalle{padding:6px 14px 12px}
 .detalle table{font-size:12.5px;background:var(--bg);border-radius:8px}
 
@@ -95,7 +95,7 @@ details.det[open] > summary td{background:rgba(0,210,254,.05)}
 /* ---- V.2 ---- */
 .chipe.prep{color:#c9a7ff;border-color:rgba(201,167,255,.45)}
 .campo.grow{flex:1 1 220px}
-.fijos{border-color:rgba(0,210,254,.35)}
+.fijos{border-color:color-mix(in srgb,var(--rz-tx,#F3F4F6) 35%,transparent)}
 .fijos-cab{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:8px}
 .fijos-cab span{font-size:12.5px}
 .fijo{border-top:1px solid var(--line)}
@@ -122,7 +122,7 @@ details.det[open] > summary td{background:rgba(0,210,254,.05)}
 .vacio{text-align:left}
 .vacio b{display:block;margin-bottom:6px}
 .dlgbox{margin:auto;border:1px solid var(--line2);border-radius:16px;background:var(--s1);color:var(--tx);width:min(860px,94vw);max-height:92vh;padding:0}
-.dlgbox::backdrop{background:rgba(3,6,12,.7)}
+.dlgbox::backdrop{background:color-mix(in srgb,var(--rz-bg,#0D0F12) 70%,transparent)}
 .dlg{padding:18px;display:flex;flex-direction:column;gap:10px}
 .dlg h3{font-size:17px}
 .dlg h4{font-size:14px;margin-top:6px}
@@ -153,7 +153,7 @@ td.baja{color:var(--am)}
 td.pb{white-space:nowrap}
 th .mini{display:block;font-size:10px;color:var(--tx3);font-weight:500}
 tr.totales td{background:var(--s2)}
-tr.sub-t td{background:rgba(0,210,254,.05)}
+tr.sub-t td{background:color-mix(in srgb,var(--rz-tx,#F3F4F6) 5%,transparent)}
 .card.prep{border-color:rgba(201,167,255,.35)}
 
 @media (max-width:640px){
@@ -196,7 +196,7 @@ input:focus,select:focus,textarea:focus,.inb:focus{border-color:var(--rz-foco,#9
 th{background:var(--s2);color:var(--tx2)}
 td{border-top-color:var(--line);height:var(--rz-fila,44px)}
 tr.ojo td{background:var(--rz-crit-bg)}
-tr.sub-t td,details.det[open] > summary td{background:rgba(229,231,235,.04)}
+tr.sub-t td,details.det[open] > summary td{background:color-mix(in srgb,var(--rz-tx,#F3F4F6) 4%,transparent)}
 .detalle table{background:var(--bg)}
 /* estados en píldoras semánticas */
 .chipe{border-radius:var(--rz-r-badge,6px);padding:3px 8px;background:var(--rz-neu-bg);border-color:var(--rz-neu-borde);color:var(--rz-neu)}
