@@ -44,3 +44,13 @@ Control Producción usa la **misma clave** para leer los pedidos.
 - **V.1** — App separada de Control Producción: captura, lista, resumen del
   día, Excel, nube con archivo mensual, traspaso desde Producción, tarjeta del
   Centro de Control, instalable.
+
+## V.2 — Clientes, fijos, estados, precios, tendencias y respaldos
+
+- **Estados**: Recibido → Preparado → Despachado (y Cancelado). Se guardan como `pendiente`, `preparado`, `entregado` y `cancelado` para que Control Producción los lea igual: lo recibido y lo preparado cuentan; lo despachado ya no.
+- **Clientes**: ficha por cliente (`cli:<id>` en el catálogo) con contacto, teléfono, zona, dirección, camión habitual, notas, sus productos y los **fijos** por día de la semana (claves sin cantidades). Los pedidos se ligan por nombre; si se corrige el nombre en la ficha, los pedidos vivos lo siguen.
+- **Fijos del día**: al elegir la fecha en Pedidos aparecen los clientes que suelen pedir ese día con sus claves; sólo se crean los pedidos a los que les pones bolsas.
+- **Precios**: se leen de los cierres de Resumen de Rutas (`Hx\Cierres\AAAA-MM-DD.json`, últimos 60): monto facturado / cantidad, el más reciente por cliente del sistema y código. Desde el Centro de Control se reutiliza la carpeta Hx que ya eligió Rutas (mismo sitio). El índice completo queda en el equipo; a la nube suben la lista de clientes del sistema (`sistema`) y los precios de los clientes con ficha (`precios:<código>`). El precio se guarda en el pedido al capturarlo.
+- **Tendencias**: por semana (normal o Walmart), por cliente y por producto, en bolsas, unidades o quetzales; últimas 4 semanas contra las 4 anteriores; días de la semana en que pide. Junta lo vivo con el archivo mensual de la nube.
+- **Respaldos y cortes**: carpeta de OneDrive elegible y cambiable (`Respaldos\Pedidos_AAAA-MM.xlsx`, `Cortes\Pedidos_corte_…xlsx`). El respaldo del mes anterior se guarda solo el día 1 o la primera vez que se abre la app después en la laptop; si el navegador pide permiso, aparece un aviso con botón. Hojas: Pedidos (con precio y valor), Por cliente, Productos más pedidos, Por semana.
+- **Centro de Control**: el resumen publica por día cada clave con unidades y bolsas, el valor y cuántos van preparados y despachados.

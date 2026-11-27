@@ -34,6 +34,8 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="ped" aria-selected="true">Pedidos</button>
     <button role="tab" data-tab="res" aria-selected="false">Resumen del día</button>
+    <button role="tab" data-tab="cli" aria-selected="false">Clientes</button>
+    <button role="tab" data-tab="ten" aria-selected="false">Tendencias</button>
     <button role="tab" data-tab="aju" aria-selected="false">Ajustes</button>
   </nav>
 </header>
@@ -63,6 +65,7 @@
       </div>
       <div class="pista" id="pdPista"></div>
     </div>
+    <div id="fijos"></div>
 
     <div class="kpis" id="kpis"></div>
     <div id="avisos"></div>
@@ -87,6 +90,26 @@
     </div>
     <div class="kpis" id="kpisRes"></div>
     <div class="tablabox" id="resTabla"></div>
+  </section>
+
+  <!-- ============ CLIENTES ============ -->
+  <section class="panel" id="pCli" hidden>
+    <div class="card">
+      <h3>Clientes</h3>
+      <p class="sub">Una ficha por cliente: contacto, sus productos, los días que suele pedir y su código en el sistema para sacar sus precios.</p>
+      <div class="fila" id="cliBar"></div>
+    </div>
+    <div class="fichas" id="cliGrid"></div>
+  </section>
+
+  <!-- ============ TENDENCIAS ============ -->
+  <section class="panel" id="pTen" hidden>
+    <div class="card">
+      <h3>Tendencias</h3>
+      <p class="sub">Cómo se mueven los pedidos semana a semana, por cliente y por producto. Junta lo vivo con el archivo mensual de la nube.</p>
+      <div class="fila" id="tenBar"></div>
+    </div>
+    <div id="tenCuerpo"></div>
   </section>
 
   <!-- ============ AJUSTES ============ -->
@@ -128,17 +151,54 @@
     </div>
 
     <div class="card">
+      <h3>Precios y clientes del sistema</h3>
+      <p class="sub">Los precios salen de los cierres que guarda <b>Resumen de Rutas</b> (carpeta Hx\Cierres): monto facturado entre
+        cantidad, el más reciente por cliente y código. Se vuelven a leer solos una vez al día al abrir Pedidos en la laptop.
+        Desde el Centro de Control se usa la misma carpeta Hx que ya elegiste en Rutas.</p>
+      <div class="lista-k"><div>Carpeta Hx de Rutas: <span id="rutasDir">—</span></div></div>
+      <div class="fila" style="margin-top:8px">
+        <button class="btn" type="button" id="btnPrecios">Leer precios ahora</button>
+        <button class="btn sec" type="button" id="btnRutasDir">Cambiar carpeta de Rutas</button>
+      </div>
+      <p class="pista" id="preTxt"></p>
+      <p class="pista" id="preRes"></p>
+    </div>
+
+    <div class="card">
+      <h3>Respaldos y reportes</h3>
+      <p class="sub">Elige tu carpeta de OneDrive (por ejemplo <code>G:\OneDrive\Documents\Panaderia\Database\Pedidos\Hx</code>); la puedes cambiar
+        cuando quieras. Ahí se guardan <b>Respaldos</b> (un Excel por mes) y <b>Cortes</b>. Cada Excel trae el detalle con precios y valor,
+        el histórico por cliente, los productos más pedidos y las semanas.</p>
+      <div class="lista-k"><div>Carpeta: <span id="hxDir">—</span></div></div>
+      <div class="fila" style="margin-top:8px">
+        <button class="btn sec" type="button" id="btnHx">Elegir carpeta</button>
+        <button class="btn sec" type="button" id="btnRespAhora">Guardar respaldo del mes anterior</button>
+      </div>
+      <p class="pista" id="respTxt"></p>
+      <div class="fila" style="margin-top:6px">
+        <div class="campo"><label for="corDesde">Corte desde</label><input type="date" id="corDesde"></div>
+        <div class="campo"><label for="corHasta">hasta</label><input type="date" id="corHasta"></div>
+        <button class="btn" type="button" id="btnCorte">Generar corte</button>
+      </div>
+      <p class="pista" id="corTxt"></p>
+    </div>
+
+    <div class="card">
       <h3>Catálogo</h3>
       <div class="lista-k" id="catTxt"></div>
     </div>
   </section>
 </main>
 <div class="toast" id="toast"></div>
+<dialog id="dlgCli" class="dlgbox"></dialog>
 
 <script src="js/jszip.min.js"></script>
 <script src="js/catalogo.js"></script>
 <script src="js/excel.js"></script>
 <script src="js/datos.js"></script>
+<script src="js/util.js"></script>
+<script src="js/sistema.js"></script>
+<script src="js/vistas.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

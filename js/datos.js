@@ -84,7 +84,7 @@
 
   // ---------- pedidos ----------
   const nuevoId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  function nuevoPedido({ fecha, cliente, clave, bolsas, nota, codigo, unidades, cuenta, pidio }) {
+  function nuevoPedido({ fecha, cliente, clave, bolsas, nota, codigo, unidades, cuenta, pidio, precio }) {
     const id = nuevoId();
     const pres = codigo ? presentacionDe(codigo) : null;
     const uni = Math.max(0, Math.round(Number(unidades) || 0));
@@ -100,6 +100,10 @@
       cuenta: !!cuenta, estado: 'pendiente', nota: String(nota || '').trim(),
       creado: new Date().toISOString(), _u: ahora(),
     };
+    /* El precio se guarda al capturar: si después cambia la lista, el
+       histórico conserva el de ese día. */
+    const pr = Number(precio) > 0 ? Number(precio) : precioDe(p.cliente, p.codigo);
+    if (pr) p.precio = Math.round(pr * 100) / 100;
     estado.col.pedidos[id] = p;
     guardar();
     return p;
@@ -118,14 +122,87 @@
   const pedidosLista = () => Object.values(estado.col.pedidos)
     .filter((p) => p && !p.borrado && p.fecha && (p.clave || p.codigo))
     .sort((a, b) => (a.fecha === b.fecha ? String(a.cliente).localeCompare(String(b.cliente)) : a.fecha.localeCompare(b.fecha)));
+  /* Estados guardados: pendiente (se muestra «Recibido»), preparado,
+     entregado (se muestra «Despachado») y cancelado. Se guardan con esos
+     nombres para que Control Producción los siga leyendo igual: lo recibido y
+     lo preparado cuentan; lo despachado y lo cancelado ya no. */
   function estadoPedido(p, hoy) {
     const h = hoy || hoyISO();
     if (p.estado === 'entregado') return 'entregado';
     if (p.estado === 'cancelado') return 'cancelado';
-    return p.fecha < h ? 'vencido' : 'pendiente';
+    if (p.fecha < h) return 'vencido';
+    return p.estado === 'preparado' ? 'preparado' : 'pendiente';
   }
-  const pedidosVivos = (hoy) => pedidosLista().filter((p) => estadoPedido(p, hoy) === 'pendiente');
-  const clientes = () => [...new Set(pedidosLista().map((p) => p.cliente).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const abierto = (e) => e === 'pendiente' || e === 'preparado';
+  const pedidosVivos = (hoy) => pedidosLista().filter((p) => abierto(estadoPedido(p, hoy)));
+  const clientes = () => [...new Set(fichas().map((c) => c.nombre).concat(pedidosLista().map((p) => p.cliente)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+
+  // ---------- clientes (fichas) ----------
+  /* Registros `cli:<id>` en el catálogo: datos de contacto, el código del
+     cliente en el sistema (para los precios), sus productos y los fijos por
+     día de la semana (claves sin cantidades). Los pedidos se ligan por nombre. */
+  const normNom = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const fichas = () => Object.values(estado.col.catalogo).filter((r) => r && r.tipo === 'cli' && !r.borrado)
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+  function fichaDe(nombre) { const n = normNom(nombre); return n ? fichas().find((c) => normNom(c.nombre) === n) || null : null; }
+  function guardarFicha(datos) {
+    const id = datos.id || ('cli:' + nuevoId().slice(1));
+    const cur = estado.col.catalogo[id] || {};
+    estado.col.catalogo[id] = { productos: [], fijos: {}, ...cur, ...datos, id, tipo: 'cli', _u: ahora() };
+    vincularPrecios();
+    guardar();
+    return estado.col.catalogo[id];
+  }
+  function borrarFicha(id) { const c = estado.col.catalogo[id]; if (c) { c.borrado = true; c._u = ahora(); guardar(); } }
+  /* Si se corrige el nombre en la ficha, los pedidos vivos lo siguen. */
+  function renombrarCliente(viejo, nuevo) {
+    const v = normNom(viejo); let n = 0;
+    if (!v || !nuevo) return 0;
+    Object.values(estado.col.pedidos).forEach((p) => { if (p && normNom(p.cliente) === v && p.cliente !== nuevo) { p.cliente = nuevo; p._u = ahora(); n++; } });
+    if (n) guardar();
+    return n;
+  }
+  const diaSemana = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d, 12).getDay(); };
+  /* Clientes con fijos para el día de la semana de esa fecha. */
+  const fijosDelDia = (iso) => { const w = String(diaSemana(iso)); return fichas().filter((c) => ((c.fijos || {})[w] || []).length).map((c) => ({ ficha: c, claves: c.fijos[w] })); };
+
+  // ---------- precios (de los cierres de Resumen de Rutas) ----------
+  /* El crudo del sistema trae el monto facturado por línea: precio = monto /
+     cantidad, el más reciente por cliente y código. El índice completo vive
+     sólo en este equipo (son cientos de clientes); a la nube suben la lista de
+     clientes del sistema y los precios de los clientes que tienen ficha. */
+  const sistema = () => estado.col.catalogo.sistema || null;
+  const preciosLocales = () => leer('preciosSis', {}) || {};
+  function guardarSistema({ clientes: cs, precios, desde, hasta, cierres }) {
+    grabar('preciosSis', precios);
+    estado.col.catalogo.sistema = { tipo: 'sistema', clientes: cs, desde, hasta, cierres, actualizado: new Date().toISOString(), _u: ahora() };
+    vincularPrecios();
+    guardar();
+  }
+  function vincularPrecios() {
+    const loc = preciosLocales();
+    fichas().forEach((f) => {
+      const x = f.codSis && loc[f.codSis];
+      if (!x) return;
+      const id = 'precios:' + f.codSis, cur = estado.col.catalogo[id];
+      if (cur && JSON.stringify(cur.lista) === JSON.stringify(x.lista) && cur.dia === x.dia) return;
+      estado.col.catalogo[id] = { tipo: 'precios', cod: f.codSis, lista: x.lista, dia: x.dia, _u: ahora() };
+    });
+  }
+  const preciosDe = (codSis) => (codSis && estado.col.catalogo['precios:' + codSis]) || null;
+  function precioDe(cliente, codigo) {
+    const f = fichaDe(cliente);
+    const r = f && preciosDe(f.codSis);
+    const v = r && codigo ? Number(r.lista[codigo]) : 0;
+    return v > 0 ? v : null;
+  }
+  /* Valor de un pedido: con el precio guardado al capturarlo o, si no tenía,
+     con el precio actual del cliente. */
+  function valorDe(p) {
+    const pr = Number(p.precio) > 0 ? Number(p.precio) : precioDe(p.cliente, p.codigo);
+    return pr ? pr * (Number(p.bolsas) || 0) : null;
+  }
   /* Días antes de la entrega en que hay que producirlo (de Producción). */
   const anticipacion = (clave) => Math.max(0, Number((producto(clave) || {}).anticip) || 0);
 
@@ -257,6 +334,15 @@
           entregados: ps.filter((p) => p.estado === 'entregado').length,
           suman: ps.filter((p) => p.cuenta).length,
           top: Object.entries(porProd).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, b]) => ({ prod: k, bolsas: b })),
+          prods: Object.values(ps.reduce((m, p) => {
+            const k = p.codigo || p.clave;
+            const x = m[k] || (m[k] = { prod: k, uni: 0, bol: 0, clientes: 0 });
+            x.uni += Number(p.unidades) || 0; x.bol += Number(p.bolsas) || 0; x.clientes++;
+            return m;
+          }, {})).sort((a, b) => b.uni - a.uni || b.bol - a.bol),
+          unidades: ps.reduce((a, p) => a + (Number(p.unidades) || 0), 0),
+          valor: Math.round(ps.reduce((a, p) => a + (valorDe(p) || 0), 0)),
+          preparados: ps.filter((p) => p.estado === 'preparado').length,
         };
       };
       const datos = {
@@ -277,7 +363,9 @@
   raiz.Datos = {
     estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta,
     presentaciones, presentacionesActivas, presentacionDe, producto, productos, elegir,
-    nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, pedidosVivos, clientes, anticipacion,
+    nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
+    normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
+    sistema, preciosLocales, guardarSistema, preciosDe, precioDe, valorDe, guardar, leer, grabar,
     sync, sincronizar, fijarClave, clave, archivoDelMes,
     hayProduccion, catalogoDeProduccion, pedidosDeProduccion,
     publicarResumen,
