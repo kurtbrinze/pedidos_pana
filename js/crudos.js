@@ -88,14 +88,30 @@
   }
 
   // ---------- archivos de la carpeta ----------
-  /* Los de la última tanda: los Excel guardados hasta 2 días antes del más nuevo. */
+  /* Los de la última tanda. Con la carpeta Crudos del Centro (subcarpetas «Semanal bodega» y
+     «Semanal despacho»), el más nuevo de cada una por su nombre (Bodega_AAAA-MM-DD_al_…).
+     Con una carpeta plana (la vieja «Crudos Semanales»): los Excel guardados hasta 2 días
+     antes del más nuevo. */
+  const esExcel = (n) => /\.(xlsx|xlsm|xls|csv)$/i.test(n) && !n.startsWith('~$');
   async function archivosRecientes() {
     const dir = await S.obtener('crudos', true);
-    if (!dir) throw new Error('Sin acceso a la carpeta de crudos semanales.');
+    if (!dir) throw new Error('Sin acceso a la carpeta de crudos.');
+    const subs = [];
+    for await (const [n, h] of dir.entries()) if (h.kind === 'directory' && /^semanal/i.test(n)) subs.push(h);
+    if (subs.length) {
+      const fs = [];
+      for (const sub of subs) {
+        let mejor = null;
+        for await (const [n, h] of sub.entries()) { if (h.kind === 'file' && esExcel(n) && (!mejor || n > mejor[0])) mejor = [n, h]; }
+        if (mejor) fs.push(await mejor[1].getFile());
+      }
+      if (!fs.length) throw new Error(`Las carpetas Semanal de «${dir.name}» no tienen archivos.`);
+      return { carpeta: dir.name, archivos: fs, ultimo: Math.max(...fs.map((f) => f.lastModified)) };
+    }
     const fs = [];
     for await (const [n, h] of dir.entries()) {
-      if (h.kind !== 'file' || !/\.(xlsx|xlsm|xls|csv)$/i.test(n) || n.startsWith('~$')) continue;
-      const f = await h.getFile(); fs.push(f);
+      if (h.kind !== 'file' || !esExcel(n)) continue;
+      fs.push(await h.getFile());
     }
     if (!fs.length) throw new Error(`La carpeta «${dir.name}» no tiene archivos de Excel.`);
     const max = Math.max(...fs.map((f) => f.lastModified));

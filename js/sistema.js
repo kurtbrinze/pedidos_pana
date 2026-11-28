@@ -35,7 +35,10 @@
   const cache = {};
   async function handle(k) {
     if (cache[k]) return cache[k];
-    let h = await leerHandle(DB, k);
+    /* Crudos: manda la carpeta Crudos que se eligió en Documentos del Centro (mismo sitio
+       dentro del centro); si no hay, la que se eligió aquí. */
+    let h = k === 'crudos' ? await leerHandle('centro_docs', 'crudos') : null;
+    if (!h) h = await leerHandle(DB, k);
     if (!h && k === 'rutas') h = await leerHandle('rutas_pana', 'hx');
     if (h) cache[k] = h;
     return h;

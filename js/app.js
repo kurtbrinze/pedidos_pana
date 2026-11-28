@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.3.6';
+  const VERSION = 'V.3.7';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '' };
@@ -380,8 +380,8 @@
   function resumenCrudos(r) {
     const pr = D.estado.col.catalogo.promedios;
     const cods = Object.keys(pr.porCodigo).sort((a, b) => pr.porCodigo[b].reduce((x, y) => x + y, 0) - pr.porCodigo[a].reduce((x, y) => x + y, 0));
-    return `${r ? `Leídos: ${r.archivos.map((a) => `<b>${esc(a.nombre)}</b> (${n0(a.lineas)} líneas${a.verif ? '' : ', <span style="color:var(--am)">sin columna Verificado Fecha: se usó Fecha</span>'})`).join(', ')}.
-      <br><b>${n0(r.clientes)}</b> clientes, <b>${n0(r.conPrecio)}</b> con precios (ya juntos con los de Rutas).${r.sinVerif ? ` ${n0(r.sinVerif)} líneas sin verificar usaron su Fecha.` : ''}<br>` : ''}
+    return `${r ? `Leídos: ${r.archivos.map((a) => `<b>${esc(a.nombre)}</b> (${n0(a.lineas)} líneas${a.verif ? '' : ', <span style="color:var(--am)">sin columna Verificado Fecha</span>'})`).join(', ')}.
+      <br><b>${n0(r.clientes)}</b> clientes, <b>${n0(r.conPrecio)}</b> con precios (ya juntos con los de Rutas).${r.sinVerif ? ` ${n0(r.sinVerif)} líneas sin Verificado Fecha no entran al promedio (como en PROM_VD).` : ''}<br>` : ''}
       Días con despacho: ${ORDEN.map((w, i) => `${DIAS_L[i]} <b>${pr.dias[w]}</b>`).join(' · ')}
       <details style="margin-top:8px"><summary style="cursor:pointer">Promedio por código y día (bolsas) — ${n0(cods.length)} códigos</summary>
       <div class="tablabox" style="max-height:380px;margin-top:8px"><table><thead><tr><th class="l">Código</th><th class="l">Clave madre</th>${DIAS_L.map((d) => `<th>${d}</th>`).join('')}<th>4 semanas</th></tr></thead><tbody>

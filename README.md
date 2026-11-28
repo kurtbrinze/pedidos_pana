@@ -73,3 +73,7 @@ Control Producción usa la **misma clave** para leer los pedidos.
 - Un día cuenta aunque la cantidad sea 0, y se sube qué semanas tuvo despacho cada código
   (`mascaras`) para que Producción cuente los días de la clave madre como la columna AJ.
 - Probado con los crudos del 31/10 al 27/11: las 21 claves de Producción dan igual que PROM_VD.
+
+## V.3.7 — Crudos desde Documentos del Centro
+- La carpeta de crudos es la **Crudos** que se elige en Documentos del Centro (si existe); lee el
+  archivo más nuevo de «Semanal bodega» y «Semanal despacho». Con una carpeta plana sigue como antes.
