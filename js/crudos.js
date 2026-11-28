@@ -112,19 +112,25 @@
     let desde = '', hasta = '';
     lineas.forEach((l) => { if (l.fecha) { if (!desde || l.fecha < desde) desde = l.fecha; if (!hasta || l.fecha > hasta) hasta = l.fecha; } });
     // despacho por código y día de la semana (0 = domingo)
-    const porCodigo = {}, desc = {}, diasSet = [0, 1, 2, 3, 4, 5, 6].map(() => new Set()), diasCodSet = {};
+    const porCodigo = {}, desc = {}, mascaras = {}, diasSet = [0, 1, 2, 3, 4, 5, 6].map(() => new Set()), diasCodSet = {};
     let sinVerif = 0, fuera = 0;
     lineas.forEach((l) => {
       if (l.descripcion) desc[l.codigo] = l.descripcion;
+      /* Como PROM_VD: el día es el de «Verificado Fecha»; lo que no tiene verificado no entra. */
+      if (l.sinVerif) { sinVerif++; return; }
       if (desde && (l.dia < desde || l.dia > hasta)) { fuera++; return; }
-      if (l.sinVerif) sinVerif++;
       const w = D.diaSemana(l.dia);
       diasSet[w].add(l.dia);
       const v = porCodigo[l.codigo] || (porCodigo[l.codigo] = [0, 0, 0, 0, 0, 0, 0]);
       v[w] += l.cantidad;
       /* Como la columna AJ de PROM_VD: días de ese día de la semana en que salió ESTE código. */
       const dc = diasCodSet[l.codigo] || (diasCodSet[l.codigo] = [0, 1, 2, 3, 4, 5, 6].map(() => new Set()));
-      if (l.cantidad) dc[w].add(l.dia);
+      dc[w].add(l.dia);
+      /* Semana del día dentro de la ventana (0 a 3), para que Producción cuente los días de la
+         clave madre como PROM_VD (un día cuenta si salió cualquiera de sus códigos). */
+      const sem = Math.floor((Date.parse(l.dia) - Date.parse(desde)) / (7 * 86400000));
+      const mk = mascaras[l.codigo] || (mascaras[l.codigo] = [0, 0, 0, 0, 0, 0, 0]);
+      mk[w] |= (1 << sem);
     });
     const dias = diasSet.map((s) => s.size);
     const diasCod = Object.fromEntries(Object.entries(diasCodSet).map(([c, a]) => [c, a.map((s) => s.size)]));
@@ -138,7 +144,7 @@
       const p = precios[l.cliente] || (precios[l.cliente] = { lista: {}, dias: {}, dia: '' });
       p.lista[l.codigo] = Math.round(l.monto / l.cantidad * 100) / 100; p.dias[l.codigo] = l.dia; p.dia = l.dia;
     });
-    return { lineas: lineas.length, sinVerif, fuera, desde, hasta, dias, diasCod, porCodigo, desc, clientes, precios };
+    return { lineas: lineas.length, sinVerif, fuera, desde, hasta, dias, diasCod, mascaras, porCodigo, desc, clientes, precios };
   }
 
   /* Junta clientes y precios con los que ya había (cierres de Rutas u otras semanas). */
@@ -175,8 +181,8 @@
     guardarClientesPrecios(r);
     D.estado.col.catalogo.promedios = {
       tipo: 'promedios', cargado: new Date().toISOString(), archivos: lecturas.map((l) => l.nombre), desde: r.desde, hasta: r.hasta,
-      dias: r.dias, diasCod: r.diasCod, porCodigo: r.porCodigo, desc: r.desc, lineas: r.lineas, sinVerif: r.sinVerif, fuera: r.fuera,
-      regla: 'Suma de las 4 semanas por día de Verificado Fecha (incluye cambios y reposiciones) ÷ días de ese día de la semana en que salió el código (como AJ de PROM_VD). Sólo cuenta lo verificado dentro de las 4 semanas del reporte.',
+      dias: r.dias, diasCod: r.diasCod, mascaras: r.mascaras, porCodigo: r.porCodigo, desc: r.desc, lineas: r.lineas, sinVerif: r.sinVerif, fuera: r.fuera,
+      regla: 'Suma de las 4 semanas por día de Verificado Fecha (incluye cambios y reposiciones) ÷ días de ese día de la semana en que salió el código (como AJ de PROM_VD). Sólo cuenta lo verificado dentro de las 4 semanas del reporte; sin verificado no entra.',
       _u: Date.now(),
     };
     D.guardar();

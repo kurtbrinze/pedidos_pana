@@ -67,3 +67,9 @@ Control Producción usa la **misma clave** para leer los pedidos.
 - Lee el crudo de **Despacho** (Qsys Codigo Cliente, Nombre, Producto Descripcion, Monto Detalle) además del de Bodega.
 - El promedio sólo cuenta lo verificado dentro de las 4 semanas del reporte: el viernes anterior al primer sábado ya no entra como un quinto viernes.
 - Precios sin cambios, reposiciones (R), O, muestras ni donaciones.
+
+## V.3.6 — Promedios iguales a PROM_VD
+- Las líneas sin «Verificado Fecha» no entran al promedio (como en PROM_VD).
+- Un día cuenta aunque la cantidad sea 0, y se sube qué semanas tuvo despacho cada código
+  (`mascaras`) para que Producción cuente los días de la clave madre como la columna AJ.
+- Probado con los crudos del 31/10 al 27/11: las 21 claves de Producción dan igual que PROM_VD.
