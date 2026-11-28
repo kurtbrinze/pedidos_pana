@@ -82,6 +82,19 @@
     return null;
   }
 
+  /* Agregar o corregir una presentación: queda como registro `pres:<cod>` encima del catálogo
+     de fábrica y viaja con la nube a los demás equipos. */
+  function guardarPres(v) {
+    const cod = String(v.cod || '').trim(); if (!cod) return null;
+    const cur = estado.col.catalogo['pres:' + cod] || {};
+    const rec = { ...cur, ...v, cod, tipo: 'pres', _u: ahora() };
+    ['uxb', 'bxp'].forEach((k) => { if (rec[k] != null) rec[k] = Math.max(0, Number(rec[k]) || 0); });
+    estado.col.catalogo['pres:' + cod] = rec;
+    guardar();
+    return rec;
+  }
+  const esDeFabrica = (cod) => F.PRESENTACIONES.some((p) => p.cod === cod);
+
   // ---------- pedidos ----------
   const nuevoId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   function nuevoPedido({ fecha, cliente, clave, bolsas, nota, codigo, unidades, cuenta, pidio, precio }) {
@@ -398,7 +411,7 @@
 
   raiz.Datos = {
     estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta,
-    presentaciones, presentacionesActivas, presentacionDe, producto, productos, elegir,
+    presentaciones, presentacionesActivas, presentacionDe, producto, productos, elegir, guardarPres, esDeFabrica,
     nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
     madres, madreDe, fijarMadre, prepDe, fijarPrep, nuevoId,

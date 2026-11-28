@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.3.7';
+  const VERSION = 'V.3.8';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '' };
@@ -11,7 +11,7 @@
     ui.tab = tab;
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     $('#pPed').hidden = tab !== 'ped'; $('#pRes').hidden = tab !== 'res'; $('#pAju').hidden = tab !== 'aju';
-    $('#pCli').hidden = tab !== 'cli'; $('#pTen').hidden = tab !== 'ten'; $('#pPrep').hidden = tab !== 'prep';
+    $('#pCli').hidden = tab !== 'cli'; $('#pTen').hidden = tab !== 'ten'; $('#pPrep').hidden = tab !== 'prep'; $('#pPro').hidden = tab !== 'pro';
     pintar();
   }
   /* Desde otras pantallas: capturar para un cliente o ver su tendencia. */
@@ -481,6 +481,7 @@
     else if (ui.tab === 'cli') V.clientes.pintar();
     else if (ui.tab === 'ten') V.tendencias.pintar();
     else if (ui.tab === 'prep') V.preparacion.pintar();
+    else if (ui.tab === 'pro') window.Productos.pintar();
     else pintarAjustes();
     D.publicarResumen();
   }

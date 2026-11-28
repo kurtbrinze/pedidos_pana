@@ -77,3 +77,10 @@ Control Producción usa la **misma clave** para leer los pedidos.
 ## V.3.7 — Crudos desde Documentos del Centro
 - La carpeta de crudos es la **Crudos** que se elige en Documentos del Centro (si existe); lee el
   archivo más nuevo de «Semanal bodega» y «Semanal despacho». Con una carpeta plana sigue como antes.
+
+## V.3.8 — Pestaña Productos
+- Catálogo editable (descripción, U/bolsa, bolsas por parrilla, clave de Producción, activo) y
+  «+ Agregar producto». Lo agregado o corregido queda como `pres:<cod>` y viaja con la nube.
+- «En los crudos y no en el catálogo»: los códigos de los crudos semanales que faltan, con lo
+  despachado en 4 semanas; se agregan marcándolos. Clave de Producción sugerida con la tabla
+  Codigo_Prod (CLAVE_PRODUCCION en catalogo.js) y U/bolsa con el número del código.

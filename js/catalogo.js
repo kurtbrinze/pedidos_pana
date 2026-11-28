@@ -93,5 +93,9 @@
     { cod: 'PS1_Mi', desc: 'Milhoja PS1', uxb: 1, bxp: 120, clave: '' },
     { cod: 'PS1_Mil', desc: 'PS1 Milhoja', uxb: 120, bxp: 1, clave: '' },
   ];
-  raiz.CatalogoFabrica = { PRESENTACIONES, ORDEN_PREVENTA };
+  /* Clave del sistema → producto de Producción, de la tabla Codigo_Prod del libro
+     Calculo_Produccion (CLAVE → CODIGO 2 → la clave de Producción con ese código). Sirve para
+     sugerir la clave de Producción de un producto nuevo. */
+  const CLAVE_PRODUCCION = {"10HR3":"10HR3","5HD2":"10HR3","10HD7":"10HD7","5HM4":"5HM4","4HM4":"5HM4","S26":"S26","S19":"S19","S11":"S11","S11T":"S11","10S11T":"S11","S32":"S32","10PM3":"10PM3","8PL1":"15PL1","15PL1":"15PL1","PL1U":"15PL1","PL1T":"15PL1","MG1":"MG1","MG4":"MG4","CZ5":"CZ3","10CZ4":"10CZ4","CZ3":"CZ3","200CZ3":"CZ3","CZ3O":"CZ3","CZ3R":"CZ3","10HR3R":"10HR3","10HD7R":"10HD7","5HM4R":"5HM4","S26R":"S26","S19R":"S19","S11R":"S11","S11TR":"S11","10PM3R":"10PM3","15PL1R":"15PL1","MG1R":"MG1","MG4R":"MG4","S26O":"S26","S19O":"S19","6CHO":"6CHO","MG1O":"MG1","MG4O":"MG4","6CHOR":"6CHO","15PL1O":"15PL1","PL1":"15PL1","6CG2V":"6CG2V","6CG2N":"6CG2N","6CG2NR":"6CG2N","12DCN":"6CG2N","12DCNP":"6CG2N","6CG2VO":"6CG2V","MGN":"MGN","MGND":"MGN","12BLL":"12BLL","S11O":"S11","12BLLO":"12BLL","12QU1":"6QU1","1QU1":"6QU1","6QU1":"6QU1","6QU1R":"6QU1","QU1":"6QU1","10HR3O":"10HR3","6CG2N5":"6CG2N","CG2N5":"6CG2N","6CHO5":"6CHO","15PL1U":"15PL1","6CHOO":"6CHO","15PL1UO":"15PL1","S16":"S16","5HM4O":"5HM4","S16O":"S16","10HR3C":"10HR3","12PL1":"15PL1","HOJ":"10CZ4","S13":"S11","S19M":"S19","SR16":"S16","18PL1":"15PL1","IN16":"IN16"};
+  raiz.CatalogoFabrica = { PRESENTACIONES, ORDEN_PREVENTA, CLAVE_PRODUCCION };
 })(window);
