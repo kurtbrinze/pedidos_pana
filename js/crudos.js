@@ -30,9 +30,13 @@
   // ---------- lectura ----------
   const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const COLS = {
-    fecha: ['fecha'], tipo: ['tiporequerimiento', 'tipo'], cliente: ['cliente', 'codigocliente'], clienteNombre: ['clientenombre', 'nombrecliente'],
-    ruta: ['ruta'], codigo: ['codigoqsystems', 'codigo', 'codigoproducto'], descripcion: ['descripcion'], cantidad: ['cantidad'],
-    monto: ['montofactura', 'montoventa', 'monto'], verif: ['verificadofecha', 'fechaverificado'],
+    /* Bodega: Cliente, Cliente Nombre, Ruta, Descripcion, Monto Factura, Tipo Requerimiento.
+       Despacho: Qsys Codigo Cliente, Nombre, Producto Descripcion, Monto Detalle (Monto es el total del pedido),
+       Departamento Descripcion (Venta, R, O). */
+    fecha: ['fecha'], tipo: ['tiporequerimiento', 'departamentodescripcion', 'tipo'], cliente: ['cliente', 'qsyscodigocliente', 'codigocliente'],
+    clienteNombre: ['clientenombre', 'nombrecliente', 'nombre'], ruta: ['ruta'], codigo: ['codigoqsystems', 'codigo', 'codigoproducto'],
+    descripcion: ['descripcion', 'productodescripcion'], cantidad: ['cantidad'],
+    monto: ['montodetalle', 'montofactura', 'montoventa', 'monto'], verif: ['verificadofecha', 'fechaverificado'],
   };
   const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/,/g, '')); return isFinite(n) ? n : 0; };
   function fechaDe(v) {
@@ -101,10 +105,18 @@
   // ---------- cálculo ----------
   function calcular(lecturas) {
     const lineas = lecturas.flatMap((l) => l.lineas);
+    /* Ventana: las 4 semanas del reporte por «Fecha» (sábado a viernes). Lo verificado antes
+       del primer día (pedidos del primer sábado verificados el viernes anterior) o después del
+       último queda fuera del promedio: si no, ese viernes cuenta como un quinto día con sólo
+       una parte del despacho y baja el promedio del viernes. */
+    let desde = '', hasta = '';
+    lineas.forEach((l) => { if (l.fecha) { if (!desde || l.fecha < desde) desde = l.fecha; if (!hasta || l.fecha > hasta) hasta = l.fecha; } });
     // despacho por código y día de la semana (0 = domingo)
     const porCodigo = {}, desc = {}, diasSet = [0, 1, 2, 3, 4, 5, 6].map(() => new Set()), diasCodSet = {};
-    let desde = '', hasta = '', sinVerif = 0;
+    let sinVerif = 0, fuera = 0;
     lineas.forEach((l) => {
+      if (l.descripcion) desc[l.codigo] = l.descripcion;
+      if (desde && (l.dia < desde || l.dia > hasta)) { fuera++; return; }
       if (l.sinVerif) sinVerif++;
       const w = D.diaSemana(l.dia);
       diasSet[w].add(l.dia);
@@ -113,9 +125,6 @@
       /* Como la columna AJ de PROM_VD: días de ese día de la semana en que salió ESTE código. */
       const dc = diasCodSet[l.codigo] || (diasCodSet[l.codigo] = [0, 1, 2, 3, 4, 5, 6].map(() => new Set()));
       if (l.cantidad) dc[w].add(l.dia);
-      if (l.descripcion) desc[l.codigo] = l.descripcion;
-      if (!desde || l.dia < desde) desde = l.dia;
-      if (!hasta || l.dia > hasta) hasta = l.dia;
     });
     const dias = diasSet.map((s) => s.size);
     const diasCod = Object.fromEntries(Object.entries(diasCodSet).map(([c, a]) => [c, a.map((s) => s.size)]));
@@ -125,11 +134,11 @@
       if (!l.cliente) return;
       const c = clientes[l.cliente] || (clientes[l.cliente] = { nombre: '', rutas: new Set(), ultimo: '' });
       c.nombre = l.clienteNombre || c.nombre; if (l.ruta) c.rutas.add(l.ruta); c.ultimo = l.dia;
-      if (/cambio/i.test(l.tipo) || l.cantidad <= 0 || l.monto <= 0) return;
+      if (/cambio|reposic|muestra|donac/i.test(l.tipo) || /^[ro]$/i.test(l.tipo) || l.cantidad <= 0 || l.monto <= 0) return;
       const p = precios[l.cliente] || (precios[l.cliente] = { lista: {}, dias: {}, dia: '' });
       p.lista[l.codigo] = Math.round(l.monto / l.cantidad * 100) / 100; p.dias[l.codigo] = l.dia; p.dia = l.dia;
     });
-    return { lineas: lineas.length, sinVerif, desde, hasta, dias, diasCod, porCodigo, desc, clientes, precios };
+    return { lineas: lineas.length, sinVerif, fuera, desde, hasta, dias, diasCod, porCodigo, desc, clientes, precios };
   }
 
   /* Junta clientes y precios con los que ya había (cierres de Rutas u otras semanas). */
@@ -166,8 +175,8 @@
     guardarClientesPrecios(r);
     D.estado.col.catalogo.promedios = {
       tipo: 'promedios', cargado: new Date().toISOString(), archivos: lecturas.map((l) => l.nombre), desde: r.desde, hasta: r.hasta,
-      dias: r.dias, diasCod: r.diasCod, porCodigo: r.porCodigo, desc: r.desc, lineas: r.lineas, sinVerif: r.sinVerif,
-      regla: 'Suma de las 4 semanas por día de Verificado Fecha (incluye cambios y reposiciones) ÷ días de ese día de la semana en que salió el código (como AJ de PROM_VD).',
+      dias: r.dias, diasCod: r.diasCod, porCodigo: r.porCodigo, desc: r.desc, lineas: r.lineas, sinVerif: r.sinVerif, fuera: r.fuera,
+      regla: 'Suma de las 4 semanas por día de Verificado Fecha (incluye cambios y reposiciones) ÷ días de ese día de la semana en que salió el código (como AJ de PROM_VD). Sólo cuenta lo verificado dentro de las 4 semanas del reporte.',
       _u: Date.now(),
     };
     D.guardar();

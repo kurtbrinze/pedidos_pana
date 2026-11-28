@@ -62,3 +62,8 @@ Control Producción usa la **misma clave** para leer los pedidos.
 - **Preparación**: la tarjeta de BELCA (antes en Control Producción), parametrizable por cliente desde su ficha: bolsas por parrilla del cliente y de bodega por producto. El pedido sale de los pedidos del día; lo apuntado se guarda en `prep:<ficha>|<fecha>`. «Despacho parcial» despacha lo preparado y pasa el saldo a otra fecha (por omisión el siguiente día hábil) como pedido nuevo.
 - **Crudos semanales**: lee los crudos de despacho y bodega de la carpeta Crudos Semanales (SheetJS, `js/vendor`). Junta clientes y precios con los de Rutas (gana el más reciente) y sube `promedios`: suma por código y día de «Verificado Fecha» (con cambios y reposiciones) y días con despacho por día de la semana. Control Producción lo aplica en Promedios.
 
+
+## V.3.5 — Crudos reales de despacho y bodega
+- Lee el crudo de **Despacho** (Qsys Codigo Cliente, Nombre, Producto Descripcion, Monto Detalle) además del de Bodega.
+- El promedio sólo cuenta lo verificado dentro de las 4 semanas del reporte: el viernes anterior al primer sábado ya no entra como un quinto viernes.
+- Precios sin cambios, reposiciones (R), O, muestras ni donaciones.
