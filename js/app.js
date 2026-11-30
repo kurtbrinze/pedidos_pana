@@ -1,10 +1,10 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.5';
+  const VERSION = 'V.2026.6';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
-  const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '' };
+  const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
 
   // ---------- pestañas ----------
   function irA(tab) {
@@ -324,10 +324,12 @@
       + (valTot ? kpi('Valor', q(valTot)) : '')
       + kpi('Preparados', n0(ps.filter((p) => p.estado === 'preparado').length) + ' de ' + n0(ps.length))
       + kpi('Despachados', n0(ps.filter((p) => p.estado === 'entregado').length) + ' de ' + n0(ps.length));
+    document.querySelectorAll('[data-agr]').forEach((b) => b.classList.toggle('on', b.dataset.agr === ui.rAgr));
     if (!filas.length) { $('#resTabla').innerHTML = `<p class="dim" style="padding:18px">Sin pedidos para el ${esc(D.fechaCorta(iso))}.</p>`; return; }
     /* Parrillas enteras + bolsas sueltas (sin decimales). */
     const parrB = (b, pres) => { const bxp = pres && Number(pres.bxp); b = Number(b) || 0; if (!bxp) return ''; const pa = Math.floor(b / bxp), su = Math.round(b - pa * bxp); return `${n0(pa)} + ${n0(su)}`; };
     const chip = (p) => { const t = ETIQ[fino(p)]; return `<span class="chipe ${t[0]}">${esc(t[1])}</span>`; };
+    if (ui.rAgr === 'cli') { pintarResumenCliente(ps, valTot, suma, parrB, chip); return; }
     $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Clave</th><th class="l">Presentaciones</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
       ${filas.map((f) => `<tbody><tr class="fila-res" data-abre="${esc(f.k)}" style="cursor:pointer">
         <td class="l"><b>${esc(f.k)}</b></td>
@@ -344,6 +346,26 @@
           }).join('')}
         </tbody></table></div></td></tr></tbody>`).join('')}</table>`;
   }
+  /* Por cliente: una fila por cliente con sus productos; adentro, cada pedido. */
+  function pintarResumenCliente(ps, valTot, suma, parrB, chip) {
+    const cl = new Map();
+    ps.forEach((p) => { const k = p.cliente || 'sin cliente'; (cl.get(k) || cl.set(k, []).get(k)).push(p); });
+    const filas = [...cl.entries()].map(([k, l]) => ({ k, l, bol: suma(l, 'bolsas'), uni: suma(l, 'unidades'), val: l.reduce((a, p) => a + (D.valorDe(p) || 0), 0),
+      prods: [...new Set(l.map((p) => D.madreDe(p.codigo || p.clave)))], prep: l.filter((p) => p.estado === 'preparado').length, desp: l.filter((p) => p.estado === 'entregado').length })).sort((a, b) => b.bol - a.bol);
+    const estado = (f) => f.desp === f.l.length ? '<span class="chipe entr">Despachado</span>' : f.prep + f.desp === f.l.length ? '<span class="chipe prep">Preparado</span>' : (f.prep || f.desp) ? `<span class="dim">${n0(f.prep + f.desp)} de ${n0(f.l.length)} listos</span>` : '';
+    $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Cliente</th><th class="l">Productos</th><th>Pedidos</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
+      ${filas.map((f) => `<tbody><tr class="fila-res" data-abre="c:${esc(f.k)}" style="cursor:pointer">
+        <td class="l"><b>${esc(f.k)}</b></td><td class="l">${f.prods.map(esc).join(' · ')}</td><td>${n0(f.l.length)}</td>
+        <td class="dim">${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
+        <td class="l">${estado(f)} <span class="dim">▾</span></td></tr>
+        <tr data-det="c:${esc(f.k)}" hidden><td colspan="${valTot ? 7 : 6}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th>Unidades</th><th>Bolsas</th><th>Parrillas + bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l">Estado</th></tr></thead><tbody>
+          ${f.l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => { const c = p.codigo || p.clave, pres = D.presentacionDe(c), v = D.valorDe(p);
+            return `<tr><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td><td class="dim">${p.unidades ? n0(p.unidades) : ''}</td><td><b>${n0(p.bolsas)}</b></td>
+              <td class="pb dim">${parrB(p.bolsas, pres)}</td>${valTot ? `<td class="dim">${v ? q(v) : ''}</td>` : ''}<td class="l">${chip(p)}</td></tr>`; }).join('')}
+        </tbody></table></div></td></tr></tbody>`).join('')}
+      <tbody><tr class="totales"><td class="l"><b>Total · ${n0(filas.length)} clientes</b></td><td></td><td>${n0(ps.length)}</td><td class="dim">${n0(filas.reduce((a, f) => a + f.uni, 0))}</td><td><b>${n0(filas.reduce((a, f) => a + f.bol, 0))}</b></td>${valTot ? `<td class="dim">${q(valTot)}</td>` : ''}<td></td></tr></tbody></table>`;
+  }
+  document.querySelectorAll('[data-agr]').forEach((b) => b.addEventListener('click', () => { ui.rAgr = b.dataset.agr; try { localStorage.setItem('pedidos.resAgrupa', ui.rAgr); } catch (_) {} pintar(); }));
   document.addEventListener('click', (e) => {
     const f = e.target.closest('[data-abre]'); if (!f) return;
     const d = document.querySelector(`tr[data-det="${CSS.escape(f.dataset.abre)}"]`); if (d) d.hidden = !d.hidden;

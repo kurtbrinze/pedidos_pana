@@ -214,3 +214,9 @@ td.sube{color:var(--ok)} td.baja{color:var(--am)}
 .graf .bar{fill:var(--rz-tx2,#9CA3AF);opacity:.9}
 .graf .bar.actual{opacity:.4}
 .dlgbox{border-radius:var(--rz-r-card,12px)}
+
+/* agrupar resumen */
+.segm{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;min-height:38px}
+.segm button{background:var(--s2);color:var(--tx2);padding:0 14px;font-size:13px;border:0;cursor:pointer}
+.segm button+button{border-left:1px solid var(--line2)}
+.segm button.on{background:var(--tx);color:var(--bg);font-weight:600}

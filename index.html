@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.5';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
+<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.6';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0D0F12">
@@ -89,9 +89,10 @@
   <section class="panel" id="pRes" hidden>
     <div class="card">
       <h3>Resumen del día</h3>
-      <p class="sub">Lo que hay que empacar y entregar ese día, por clave madre. Toca una clave para ver cada presentación y quién la pidió (la agrupación se cambia en Ajustes).</p>
+      <p class="sub">Lo que hay que empacar y entregar ese día, por producto (clave madre) o por cliente. Toca una fila para ver el detalle (la agrupación de claves se cambia en Ajustes).</p>
       <div class="fila">
         <div class="campo"><label for="rFecha">Día de entrega</label><div class="navdia"><button class="btn sec" type="button" id="rAnt" aria-label="Día anterior">‹</button><input type="date" id="rFecha"><button class="btn sec" type="button" id="rSig" aria-label="Día siguiente">›</button></div></div>
+        <div class="campo"><label>Agrupar por</label><div class="segm" role="group" aria-label="Agrupar resumen"><button type="button" data-agr="prod">Producto</button><button type="button" data-agr="cli">Cliente</button></div></div>
         <button class="btn sec" type="button" id="btnResExcel">Exportar a Excel</button>
       </div>
     </div>
