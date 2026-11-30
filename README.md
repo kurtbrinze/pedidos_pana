@@ -84,3 +84,8 @@ Control Producción usa la **misma clave** para leer los pedidos.
 - «En los crudos y no en el catálogo»: los códigos de los crudos semanales que faltan, con lo
   despachado en 4 semanas; se agregan marcándolos. Clave de Producción sugerida con la tabla
   Codigo_Prod (CLAVE_PRODUCCION en catalogo.js) y U/bolsa con el número del código.
+
+## V.2026.5 — Modificar un pedido
+Botón ✎ en cada pedido: lo sube al formulario de captura (día, cliente, producto, cantidad en la
+unidad en que se pidió, suma al sugerido) y «Guardar cambios» lo actualiza en su lugar, con el
+mismo estado. Si cambia el cliente o el producto, el precio se vuelve a tomar de la lista.

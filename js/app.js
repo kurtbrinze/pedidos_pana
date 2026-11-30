@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.4';
+  const VERSION = 'V.2026.5';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '' };
@@ -58,12 +58,59 @@
   }
   ['#pdProd', '#pdCant', '#pdUnidad', '#pdCliente'].forEach((s) => $(s).addEventListener('input', () => { if (s === '#pdProd') pintarUnidades(); pista(); }));
   $('#pdProd').addEventListener('change', () => { pintarUnidades(); pista(); });
+  /* ---------- modificar un pedido ----------
+     «Editar» sube el pedido al formulario de captura; «Guardar cambios» lo actualiza en su lugar
+     (mismo id, mismo estado) en vez de borrarlo y volver a capturarlo. */
+  let editando = null;
+  function editar(id) {
+    const p = D.estado.col.pedidos[id]; if (!p) return;
+    editando = id;
+    $('#pdFecha').value = p.fecha; $('#pdCliente').value = p.cliente || '';
+    $('#pdProd').value = p.codigo || p.clave || '';
+    pintarUnidades();
+    const pres = p.codigo ? D.presentacionDe(p.codigo) : null;
+    const u = p.pidio === 'uni' && pres ? 'uni' : p.pidio === 'parr' && pres && pres.bxp > 0 ? 'parr' : 'bol';
+    $('#pdUnidad').value = u;
+    $('#pdCant').value = u === 'uni' ? (Number(p.unidades) || 0) : u === 'parr' ? Math.round((Number(p.bolsas) || 0) / pres.bxp * 100) / 100 : (Number(p.bolsas) || 0);
+    $('#pdCuenta').checked = !!p.cuenta;
+    $('#btnAgregar').textContent = 'Guardar cambios';
+    $('#btnCancelarEd').hidden = false;
+    const ed = $('#pdEditando'); ed.hidden = false;
+    ed.innerHTML = `<h4>Modificando el pedido de ${esc(p.cliente || 'sin cliente')} · ${esc(nombreDe(p))} ${n0(p.bolsas)} b para el ${esc(D.fechaCorta(p.fecha))}</h4><p>Cambia lo que necesites (día, cliente, producto, cantidad) y toca <b>Guardar cambios</b>. Su estado se conserva.</p>`;
+    pista(); pintarFijos();
+    $('#pdCant').focus(); $('#pdCant').select();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function terminarEdicion() {
+    editando = null;
+    $('#btnAgregar').textContent = 'Agregar';
+    $('#btnCancelarEd').hidden = true;
+    $('#pdEditando').hidden = true;
+    $('#pdProd').value = ''; $('#pdCant').value = ''; $('#pdCuenta').checked = false;
+    pintarUnidades(); pista();
+  }
+  $('#btnCancelarEd').addEventListener('click', terminarEdicion);
   function agregar() {
     const fecha = $('#pdFecha').value, cliente = $('#pdCliente').value.trim();
     const c = convertir();
     if (!fecha) return toast('Falta el día de entrega');
     if (!c) return toast('Elige un producto del catálogo');
     if (!(c.bolsas > 0)) return toast('Falta la cantidad');
+    if (editando) {
+      const p = D.estado.col.pedidos[editando];
+      if (!p) { terminarEdicion(); return toast('Ese pedido ya no existe'); }
+      const codigo = c.pres ? c.pres.cod : '';
+      const campos = { fecha, cliente, clave: c.el.clave, codigo, bolsas: c.bolsas, unidades: c.unidades, cuenta: $('#pdCuenta').checked && !!c.el.clave, pidio: c.u, editado: new Date().toISOString() };
+      /* Si cambió el cliente o el producto, el precio guardado ya no aplica: se toma el de la lista. */
+      if (codigo !== (p.codigo || '') || D.normNom(cliente) !== D.normNom(p.cliente || '')) {
+        const pr = D.precioDe(cliente, codigo);
+        campos.precio = pr ? Math.round(pr * 100) / 100 : null;
+      }
+      D.cambiar(editando, campos);
+      toast(`Pedido modificado: ${codigo || c.el.clave} ${n0(c.bolsas)} b para ${cliente || 'sin cliente'}`);
+      terminarEdicion(); pintarFijos();
+      return;
+    }
     D.nuevoPedido({
       fecha, cliente, clave: c.el.clave, codigo: c.pres ? c.pres.cod : '',
       bolsas: c.bolsas, unidades: c.unidades, cuenta: $('#pdCuenta').checked, pidio: c.u,
@@ -204,19 +251,21 @@
           : f === 'preparado'
             ? `<button class="btn mini" type="button" data-entregado="${esc(p.id)}">Despachado</button>`
             : `<button class="btn sec mini" type="button" data-reabrir="${esc(p.id)}">Reabrir</button>`}
+          <button class="btn sec mini" type="button" data-editar="${esc(p.id)}" aria-label="Modificar" title="Modificar este pedido">✎</button>
           <button class="btn sec mini" type="button" data-borrar="${esc(p.id)}" aria-label="Borrar">×</button></td></tr>`;
     }).join('');
   }
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-filtro],[data-preparado],[data-entregado],[data-reabrir],[data-borrar]');
+    const t = e.target.closest('[data-filtro],[data-preparado],[data-entregado],[data-reabrir],[data-borrar],[data-editar]');
     if (!t) return;
+    if (t.dataset.editar) { editar(t.dataset.editar); return; }
     if (t.dataset.filtro) { ui.filtro = t.dataset.filtro; return pintar(); }
     if (t.dataset.preparado) { D.cambiar(t.dataset.preparado, { estado: 'preparado' }); return; }
     if (t.dataset.entregado) { D.cambiar(t.dataset.entregado, { estado: 'entregado' }); return; }
     if (t.dataset.reabrir) { D.cambiar(t.dataset.reabrir, { estado: 'pendiente' }); return; }
     if (t.dataset.borrar) {
       const p = D.estado.col.pedidos[t.dataset.borrar];
-      if (p && confirm(`¿Borrar el pedido de ${nombreDe(p)} (${n0(p.bolsas)} b) para ${p.cliente || 'sin cliente'}?`)) D.borrar(p.id);
+      if (p && confirm(`¿Borrar el pedido de ${nombreDe(p)} (${n0(p.bolsas)} b) para ${p.cliente || 'sin cliente'}?`)) { D.borrar(p.id); if (editando === p.id) terminarEdicion(); }
     }
   });
   document.addEventListener('change', (e) => {
