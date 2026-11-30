@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.6';
+  const VERSION = 'V.2026.7';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -347,23 +347,30 @@
         </tbody></table></div></td></tr></tbody>`).join('')}</table>`;
   }
   /* Por cliente: una fila por cliente con sus productos; adentro, cada pedido. */
+  /* Parrillas del cliente: por presentación, bolsas ÷ bolsas por parrilla al entero de arriba, y se suman (como en Preparación). */
+  function parrCliente(l) {
+    const por = {}; l.forEach((p) => { const c = p.codigo || p.clave; por[c] = (por[c] || 0) + (Number(p.bolsas) || 0); });
+    let t = 0, sin = 0;
+    for (const [c, b] of Object.entries(por)) { const pr = D.presentacionDe(c), bxp = pr && Number(pr.bxp); if (bxp > 0) t += Math.ceil(b / bxp); else if (b) sin++; }
+    return { t, sin };
+  }
   function pintarResumenCliente(ps, valTot, suma, parrB, chip) {
     const cl = new Map();
     ps.forEach((p) => { const k = p.cliente || 'sin cliente'; (cl.get(k) || cl.set(k, []).get(k)).push(p); });
     const filas = [...cl.entries()].map(([k, l]) => ({ k, l, bol: suma(l, 'bolsas'), uni: suma(l, 'unidades'), val: l.reduce((a, p) => a + (D.valorDe(p) || 0), 0),
-      prods: [...new Set(l.map((p) => D.madreDe(p.codigo || p.clave)))], prep: l.filter((p) => p.estado === 'preparado').length, desp: l.filter((p) => p.estado === 'entregado').length })).sort((a, b) => b.bol - a.bol);
+      parr: parrCliente(l), prods: [...new Set(l.map((p) => D.madreDe(p.codigo || p.clave)))], prep: l.filter((p) => p.estado === 'preparado').length, desp: l.filter((p) => p.estado === 'entregado').length })).sort((a, b) => b.bol - a.bol);
     const estado = (f) => f.desp === f.l.length ? '<span class="chipe entr">Despachado</span>' : f.prep + f.desp === f.l.length ? '<span class="chipe prep">Preparado</span>' : (f.prep || f.desp) ? `<span class="dim">${n0(f.prep + f.desp)} de ${n0(f.l.length)} listos</span>` : '';
-    $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Cliente</th><th class="l">Productos</th><th>Pedidos</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
+    $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Cliente</th><th class="l">Productos</th><th>Pedidos</th><th>Unidades</th><th>Bolsas</th><th>Parrillas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
       ${filas.map((f) => `<tbody><tr class="fila-res" data-abre="c:${esc(f.k)}" style="cursor:pointer">
         <td class="l"><b>${esc(f.k)}</b></td><td class="l">${f.prods.map(esc).join(' · ')}</td><td>${n0(f.l.length)}</td>
-        <td class="dim">${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
+        <td class="dim">${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td><td><b>${n0(f.parr.t)}</b>${f.parr.sin ? ' <span class="dim" title="Hay presentaciones sin bolsas por parrilla en Productos">+?</span>' : ''}</td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
         <td class="l">${estado(f)} <span class="dim">▾</span></td></tr>
-        <tr data-det="c:${esc(f.k)}" hidden><td colspan="${valTot ? 7 : 6}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th>Unidades</th><th>Bolsas</th><th>Parrillas + bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l">Estado</th></tr></thead><tbody>
+         <tr data-det="c:${esc(f.k)}" hidden><td colspan="${valTot ? 8 : 7}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th>Unidades</th><th>Bolsas</th><th>Parrillas + bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l">Estado</th></tr></thead><tbody>
           ${f.l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => { const c = p.codigo || p.clave, pres = D.presentacionDe(c), v = D.valorDe(p);
             return `<tr><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td><td class="dim">${p.unidades ? n0(p.unidades) : ''}</td><td><b>${n0(p.bolsas)}</b></td>
               <td class="pb dim">${parrB(p.bolsas, pres)}</td>${valTot ? `<td class="dim">${v ? q(v) : ''}</td>` : ''}<td class="l">${chip(p)}</td></tr>`; }).join('')}
         </tbody></table></div></td></tr></tbody>`).join('')}
-      <tbody><tr class="totales"><td class="l"><b>Total · ${n0(filas.length)} clientes</b></td><td></td><td>${n0(ps.length)}</td><td class="dim">${n0(filas.reduce((a, f) => a + f.uni, 0))}</td><td><b>${n0(filas.reduce((a, f) => a + f.bol, 0))}</b></td>${valTot ? `<td class="dim">${q(valTot)}</td>` : ''}<td></td></tr></tbody></table>`;
+      <tbody><tr class="totales"><td class="l"><b>Total · ${n0(filas.length)} clientes</b></td><td></td><td>${n0(ps.length)}</td><td class="dim">${n0(filas.reduce((a, f) => a + f.uni, 0))}</td><td><b>${n0(filas.reduce((a, f) => a + f.bol, 0))}</b></td><td><b>${n0(filas.reduce((a, f) => a + f.parr.t, 0))}</b></td>${valTot ? `<td class="dim">${q(valTot)}</td>` : ''}<td></td></tr></tbody></table>`;
   }
   document.querySelectorAll('[data-agr]').forEach((b) => b.addEventListener('click', () => { ui.rAgr = b.dataset.agr; try { localStorage.setItem('pedidos.resAgrupa', ui.rAgr); } catch (_) {} pintar(); }));
   document.addEventListener('click', (e) => {
