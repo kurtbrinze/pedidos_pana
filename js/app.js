@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.7';
+  const VERSION = 'V.2026.8';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -51,7 +51,8 @@
     if (p) partes.push(`<b>${esc(p.cod)}</b> ${esc(p.desc || '')} · ${n0(p.uxb)} uni por bolsa${p.bxp ? ` · ${n0(p.bxp)} bolsas por parrilla` : ''}`);
     else partes.push(`<b>${esc(c.el.clave)}</b> en bolsas de la clave`);
     if (c.cant) partes.push(`= <b>${n0(c.bolsas)} bolsas</b>${c.unidades ? ` (${n0(c.unidades)} uni)` : ''}`);
-    partes.push(c.el.clave ? `va a <b>${esc(c.el.clave)}</b> en Producción` : '<b>no entra al cálculo de producción</b>');
+    const eq = p ? D.eqDe(p) : 1;
+    partes.push(c.el.clave ? `va a <b>${esc(c.el.clave)}</b> en Producción${eq !== 1 ? ` × ${eq}${c.cant ? ` = <b>${n0(Math.round(c.bolsas * eq * 100) / 100)} bolsas de ${esc(c.el.clave)}</b>` : ''}` : ''}` : '<b>no entra al cálculo de producción</b>');
     const pr = p && D.precioDe($('#pdCliente').value, p.cod);
     if (pr) partes.push(`precio del cliente <b>${q(pr)}</b>${c.cant ? ` = <b>${q(pr * c.bolsas)}</b>` : ''}`);
     $('#pdPista').innerHTML = partes.join(' · ') + '. La fecha y el cliente se quedan puestos para seguir agregando.';
@@ -100,7 +101,7 @@
       const p = D.estado.col.pedidos[editando];
       if (!p) { terminarEdicion(); return toast('Ese pedido ya no existe'); }
       const codigo = c.pres ? c.pres.cod : '';
-      const campos = { fecha, cliente, clave: c.el.clave, codigo, bolsas: c.bolsas, unidades: c.unidades, cuenta: $('#pdCuenta').checked && !!c.el.clave, pidio: c.u, editado: new Date().toISOString() };
+      const campos = { fecha, cliente, clave: c.el.clave, codigo, bolsas: c.bolsas, unidades: c.unidades, eq: c.pres ? D.eqDe(c.pres) : 1, cuenta: $('#pdCuenta').checked && !!c.el.clave, pidio: c.u, editado: new Date().toISOString() };
       /* Si cambió el cliente o el producto, el precio guardado ya no aplica: se toma el de la lista. */
       if (codigo !== (p.codigo || '') || D.normNom(cliente) !== D.normNom(p.cliente || '')) {
         const pr = D.precioDe(cliente, codigo);

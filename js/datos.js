@@ -89,11 +89,37 @@
     const cur = estado.col.catalogo['pres:' + cod] || {};
     const rec = { ...cur, ...v, cod, tipo: 'pres', _u: ahora() };
     ['uxb', 'bxp'].forEach((k) => { if (rec[k] != null) rec[k] = Math.max(0, Number(rec[k]) || 0); });
+    if ('eq' in v) { const e = Number(v.eq); if (v.eq === '' || v.eq == null || !(e > 0)) delete rec.eq; else rec.eq = Math.round(e * 10000) / 10000; }
     estado.col.catalogo['pres:' + cod] = rec;
+    /* Los pedidos pendientes de esa presentación toman la equivalencia nueva:
+       es la que Producción usa para convertirlos a bolsas de la clave. */
+    if ('eq' in v || 'clave' in v || 'uxb' in v) {
+      const e = eqDe(cod), hoy = new Date(); const iso = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+      Object.values(estado.col.pedidos || {}).forEach((p) => {
+        if (p && p.codigo === cod && p.estado === 'pendiente' && (p.fecha || '') >= iso && p.eq !== e) { p.eq = e; p._u = ahora(); }
+      });
+    }
     guardar();
     return rec;
   }
   const esDeFabrica = (cod) => F.PRESENTACIONES.some((p) => p.cod === cod);
+
+  /* Equivalencia: cuántas bolsas de la clave de Producción vale una bolsa de la
+     presentación. Ej. 12DCN (12 uni) → 6CG2N (bolsa de 6) = 2: un pedido de 2
+     bolsas de 12DCN cuenta 4 bolsas de 6CG2N en Producción. Lo escrito a mano
+     manda; si no, se divide U/bolsa de la presentación entre la de la clave
+     cuando ambas se conocen; si no, 1. */
+  function eqAuto(pres) {
+    const prod = pres && pres.clave ? producto(pres.clave) : null;
+    const a = Number(pres && pres.uxb) || 0, b = Number(prod && prod.uxb) || 0;
+    return a > 0 && b > 0 ? Math.round((a / b) * 10000) / 10000 : 1;
+  }
+  function eqDe(cod) {
+    const pres = typeof cod === 'string' ? presentacionDe(cod) : cod;
+    if (!pres) return 1;
+    const e = Number(pres.eq);
+    return pres.eq !== '' && pres.eq != null && e > 0 ? e : eqAuto(pres);
+  }
 
   // ---------- pedidos ----------
   const nuevoId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -109,6 +135,8 @@
       clave: clave || (pres ? pres.clave : '') || '',
       codigo: String(codigo || '').trim(),
       unidades: uni, bolsas: bol,
+      /* Bolsas de la clave de Producción por bolsa pedida (ver eqDe). */
+      eq: pres ? eqDe(pres) : 1,
       pidio: ['uni', 'bol', 'parr'].includes(pidio) ? pidio : 'bol',
       cuenta: !!cuenta, estado: 'pendiente', nota: String(nota || '').trim(),
       creado: new Date().toISOString(), _u: ahora(),
@@ -411,7 +439,7 @@
 
   raiz.Datos = {
     estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta,
-    presentaciones, presentacionesActivas, presentacionDe, producto, productos, elegir, guardarPres, esDeFabrica,
+    presentaciones, presentacionesActivas, presentacionDe, eqDe, eqAuto, producto, productos, elegir, guardarPres, esDeFabrica,
     nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
     madres, madreDe, fijarMadre, prepDe, fijarPrep, nuevoId,

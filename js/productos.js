@@ -54,6 +54,7 @@
         <td><input class="inb" type="number" min="1" data-pp="${esc(p.cod)}" data-k="uxb" value="${esc(p.uxb ?? '')}"></td>
         <td><input class="inb" type="number" min="0" data-pp="${esc(p.cod)}" data-k="bxp" value="${esc(p.bxp ?? '')}"></td>
         <td class="l"><input type="text" list="dlClavesProd" data-pp="${esc(p.cod)}" data-k="clave" value="${esc(p.clave || '')}" placeholder="no entra al cálculo" style="width:120px"></td>
+        <td><input class="inb" type="number" min="0" step="any" data-pp="${esc(p.cod)}" data-k="eq" value="${esc(p.eq ?? '')}" placeholder="${esc(String(D.eqAuto(p)))}" title="Bolsas de ${esc(p.clave || 'la clave')} por cada bolsa de ${esc(p.cod)}. Vacío = ${esc(String(D.eqAuto(p)))}" ${p.clave ? '' : 'disabled'}></td>
         <td><input type="checkbox" data-pp="${esc(p.cod)}" data-k="activa" ${p.activa !== false ? 'checked' : ''} aria-label="Activo ${esc(p.cod)}"></td></tr>`).join('');
     const N = nuevos();
     let bloqueN;
@@ -74,13 +75,13 @@
     el.innerHTML = `${dl}
       <div class="card">
         <h3>Catálogo de productos</h3>
-        <p class="sub">Los cambios se guardan al salir de cada casilla y llegan a los demás equipos con la nube. <b>U/bolsa</b>: unidades por bolsa · <b>Bolsas/parrilla</b> · <b>Clave Producción</b>: el producto al que le suma (vacía = se captura pero no entra al cálculo).</p>
+        <p class="sub">Los cambios se guardan al salir de cada casilla y llegan a los demás equipos con la nube. <b>U/bolsa</b>: unidades por bolsa · <b>Bolsas/parrilla</b> · <b>Clave Producción</b>: el producto al que le suma (vacía = se captura pero no entra al cálculo) · <b>Equivale a</b>: cuántas bolsas de esa clave vale una bolsa de este producto (ej. 12DCN → 6CG2N = 2: 2 bolsas pedidas cuentan 4 en Producción). Vacío = U/bolsa del producto ÷ U/bolsa de la clave, o 1.</p>
         <div class="fila" style="margin-bottom:10px">
           <input type="search" id="proBusca" placeholder="Buscar código, descripción o clave…" value="${esc(ui.busca)}" style="min-width:260px">
           <button class="btn" id="proNuevo">+ Agregar producto</button>
           <span class="dim">${n0(D.presentaciones().length)} productos</span>
         </div>
-        <div class="tablabox" style="max-height:520px"><table><thead><tr><th class="l">Código</th><th class="l">Descripción</th><th>U/bolsa</th><th>Bolsas/parrilla</th><th class="l">Clave Producción</th><th>Activo</th></tr></thead><tbody>${filas || '<tr><td colspan="6" class="dim">Sin resultados.</td></tr>'}</tbody></table></div>
+        <div class="tablabox" style="max-height:520px"><table><thead><tr><th class="l">Código</th><th class="l">Descripción</th><th>U/bolsa</th><th>Bolsas/parrilla</th><th class="l">Clave Producción</th><th title="Bolsas de la clave de Producción por cada bolsa de este producto">Equivale a</th><th>Activo</th></tr></thead><tbody>${filas || '<tr><td colspan="7" class="dim">Sin resultados.</td></tr>'}</tbody></table></div>
       </div>
       <div class="card"><h3>En los crudos y no en el catálogo</h3>${bloqueN}</div>`;
 
@@ -96,6 +97,7 @@
     el.querySelectorAll('[data-pp]').forEach((inp) => inp.addEventListener('change', () => {
       const k = inp.dataset.k, v = inp.type === 'checkbox' ? inp.checked : inp.value.trim();
       D.guardarPres({ cod: inp.dataset.pp, [k]: k === 'uxb' || k === 'bxp' ? Number(v) || 0 : v });
+      if (k === 'eq' || k === 'clave') pintar(true);
     }));
     if (N) {
       $('#proVar').onchange = (e) => { ui.variantes = e.target.checked; pintar(true); };
