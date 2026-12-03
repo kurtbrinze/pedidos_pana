@@ -96,6 +96,23 @@ export default async function handler(req, res) {
       return res.status(200).json({ meses });
     }
 
+    /* Tabla madre de rendimientos y capacidades del Centro de Control (tema/rz-rend.js):
+       un solo documento por clave; gana el de `actualizado` más nuevo. */
+    if (String((req.query && req.query.doc) || '') === 'rend') {
+      const bs = await ultimo(`${base}rend`);
+      const cur = bs[0] ? await leerJSON(bs[0].url) : null;
+      if (req.method === 'GET') return res.status(200).json({ data: cur });
+      if (req.method === 'POST') {
+        const body = await readBody(req);
+        const t = body && body.rend;
+        if (!t || !Array.isArray(t.filas) || !t.actualizado) return res.status(400).json({ error: 'Tabla inválida' });
+        if (cur && cur.actualizado && cur.actualizado > t.actualizado) return res.status(409).json({ data: cur });
+        await put(`${base}rend.json`, JSON.stringify(t), { access: 'public', addRandomSuffix: true, contentType: 'application/json', cacheControlMaxAge: 60 });
+        if (bs.length > 4) await del(bs.slice(4).map((b) => b.url));
+        return res.status(200).json({ data: t });
+      }
+    }
+
     const vivos = await ultimo(`${base}vivo`);
     const current = vivos[0] ? await leerJSON(vivos[0].url) : null;
     if (req.method === 'GET') return res.status(200).json({ data: current });
