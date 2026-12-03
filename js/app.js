@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.9';
+  const VERSION = 'V.2026.10';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -36,7 +36,7 @@
   function convertir() {
     const el = elegido(); if (!el) return null;
     const pres = el.pres, u = $('#pdUnidad').value, cant = Number($('#pdCant').value) || 0;
-    const uxb = pres ? Number(pres.uxb) || 1 : 1, bxp = pres ? Number(pres.bxp) || 0 : 0;
+    const uxb = pres ? Number(pres.uxb) || 1 : 1, bxp = pres ? D.bxpDe(pres, $('#pdCliente').value.trim()) : 0;
     let bolsas, unidades;
     if (u === 'uni') { unidades = Math.round(cant); bolsas = Math.ceil(cant / uxb); }
     else if (u === 'parr') { bolsas = Math.round(cant * bxp); unidades = bolsas * uxb; }
@@ -328,7 +328,7 @@
     document.querySelectorAll('[data-agr]').forEach((b) => b.classList.toggle('on', b.dataset.agr === ui.rAgr));
     if (!filas.length) { $('#resTabla').innerHTML = `<p class="dim" style="padding:18px">Sin pedidos para el ${esc(D.fechaCorta(iso))}.</p>`; return; }
     /* Parrillas enteras + bolsas sueltas (sin decimales). */
-    const parrB = (b, pres) => { const bxp = pres && Number(pres.bxp); b = Number(b) || 0; if (!bxp) return ''; const pa = Math.floor(b / bxp), su = Math.round(b - pa * bxp); return `${n0(pa)} + ${n0(su)}`; };
+    const parrB = (b, pres, cli) => { const bxp = pres && D.bxpDe(pres, cli); b = Number(b) || 0; if (!bxp) return ''; const pa = Math.floor(b / bxp), su = Math.round(b - pa * bxp); return `${n0(pa)} + ${n0(su)}`; };
     const chip = (p) => { const t = ETIQ[fino(p)]; return `<span class="chipe ${t[0]}">${esc(t[1])}</span>`; };
     if (ui.rAgr === 'cli') { pintarResumenCliente(ps, valTot, suma, parrB, chip); return; }
     $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Clave</th><th class="l">Presentaciones</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
@@ -343,7 +343,7 @@
             return `<tr class="sub-t"><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td><td class="l dim">${n0(l.length)} cliente${l.length === 1 ? '' : 's'}</td>
               <td class="dim">${suma(l, 'unidades') ? n0(suma(l, 'unidades')) : ''}</td><td><b>${n0(suma(l, 'bolsas'))}</b></td><td class="pb">${parrB(suma(l, 'bolsas'), pres)}</td><td></td></tr>`
               + l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => `<tr><td></td><td class="l">${esc(p.cliente || 'sin cliente')}</td><td class="dim">${p.unidades ? n0(p.unidades) : ''}</td><td><b>${n0(p.bolsas)}</b></td>
-              <td class="pb dim">${parrB(p.bolsas, pres)}</td><td class="l">${chip(p)}</td></tr>`).join('');
+              <td class="pb dim">${parrB(p.bolsas, pres, p.cliente)}</td><td class="l">${chip(p)}</td></tr>`).join('');
           }).join('')}
         </tbody></table></div></td></tr></tbody>`).join('')}</table>`;
   }
@@ -352,7 +352,7 @@
   function parrCliente(l) {
     const por = {}; l.forEach((p) => { const c = p.codigo || p.clave; por[c] = (por[c] || 0) + (Number(p.bolsas) || 0); });
     let t = 0, sin = 0;
-    for (const [c, b] of Object.entries(por)) { const pr = D.presentacionDe(c), bxp = pr && Number(pr.bxp); if (bxp > 0) t += Math.ceil(b / bxp); else if (b) sin++; }
+    for (const [c, b] of Object.entries(por)) { const pr = D.presentacionDe(c), bxp = pr && D.bxpDe(pr, l[0] && l[0].cliente); if (bxp > 0) t += Math.ceil(b / bxp); else if (b) sin++; }
     return { t, sin };
   }
   function pintarResumenCliente(ps, valTot, suma, parrB, chip) {
@@ -369,7 +369,7 @@
          <tr data-det="c:${esc(f.k)}" hidden><td colspan="${valTot ? 8 : 7}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th>Unidades</th><th>Bolsas</th><th>Parrillas + bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l">Estado</th></tr></thead><tbody>
           ${f.l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => { const c = p.codigo || p.clave, pres = D.presentacionDe(c), v = D.valorDe(p);
             return `<tr><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td><td class="dim">${p.unidades ? n0(p.unidades) : ''}</td><td><b>${n0(p.bolsas)}</b></td>
-              <td class="pb dim">${parrB(p.bolsas, pres)}</td>${valTot ? `<td class="dim">${v ? q(v) : ''}</td>` : ''}<td class="l">${chip(p)}</td></tr>`; }).join('')}
+              <td class="pb dim">${parrB(p.bolsas, pres, p.cliente)}</td>${valTot ? `<td class="dim">${v ? q(v) : ''}</td>` : ''}<td class="l">${chip(p)}</td></tr>`; }).join('')}
         </tbody></table></div></td></tr></tbody>`).join('')}
       <tbody><tr class="totales"><td class="l"><b>Total · ${n0(filas.length)} clientes</b></td><td></td><td>${n0(ps.length)}</td><td class="dim">${n0(filas.reduce((a, f) => a + f.uni, 0))}</td><td><b>${n0(filas.reduce((a, f) => a + f.bol, 0))}</b></td><td><b>${n0(filas.reduce((a, f) => a + f.parr.t, 0))}</b></td>${valTot ? `<td class="dim">${q(valTot)}</td>` : ''}<td></td></tr></tbody></table>`;
   }

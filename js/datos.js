@@ -51,7 +51,8 @@
   let presMemo = null, presFirma = '';
   function presentaciones() {
     const recs = Object.values(estado.col.catalogo).filter((r) => r && r.tipo === 'pres');
-    const firma = recs.map((r) => r.cod + r._u).join('|');
+    const madre = window.RZRend ? RZRend.datos() : null;
+    const firma = recs.map((r) => r.cod + r._u).join('|') + '#' + (madre ? madre.actualizado || 'ini' : '');
     if (presMemo && firma === presFirma) return presMemo;
     const out = F.PRESENTACIONES.map((p) => ({ ...p }));
     const porCod = new Map(out.map((p) => [p.cod, p]));
@@ -62,10 +63,24 @@
     });
     const orden = new Map(F.ORDEN_PREVENTA.map((c, i) => [c, i]));
     out.sort((a, b) => (orden.has(a.cod) ? orden.get(a.cod) : 999) - (orden.has(b.cod) ? orden.get(b.cod) : 999));
+    /* Bolsas por parrilla: manda la tabla madre del Centro de Control (Rendimientos y capacidades)
+       cuando la presentación está allá (por clave o alias); si no, la de este catálogo. */
+    if (madre) out.forEach((p) => {
+      const f = RZRend.fila(p.cod), v = f && !f.cliente && Number(f.bxp);
+      if (v > 0) { if (p.bxp !== v) p.bxpPropio = p.bxp; p.bxp = v; p.bxpMadre = true; }
+    });
     presFirma = firma; presMemo = out;
     return out;
   }
   const presentacionDe = (cod) => presentaciones().find((p) => p.cod === cod) || null;
+  /* Bolsas por parrilla para un cliente: si la tabla madre tiene una fila propia del cliente
+     (p. ej. "10HM5 Belca"), esa; si no, la de la presentación. */
+  function bxpDe(pres, cliente) {
+    const pr = typeof pres === 'string' ? presentacionDe(pres) : pres;
+    if (!pr) return 0;
+    if (cliente && window.RZRend) { const f = RZRend.fila(pr.cod); const v = RZRend.bxp(f ? f.clave : pr.cod, cliente); if (v > 0) return v; }
+    return Number(pr.bxp) || 0;
+  }
   const presentacionesActivas = () => presentaciones().filter((p) => p.activa !== false);
   const producto = (clave) => estado.col.catalogo['prod:' + clave] || null;
   const productos = () => Object.values(estado.col.catalogo).filter((r) => r && r.tipo === 'prod');
@@ -439,7 +454,7 @@
 
   raiz.Datos = {
     estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta,
-    presentaciones, presentacionesActivas, presentacionDe, eqDe, eqAuto, producto, productos, elegir, guardarPres, esDeFabrica,
+    presentaciones, presentacionesActivas, presentacionDe, bxpDe, eqDe, eqAuto, producto, productos, elegir, guardarPres, esDeFabrica,
     nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
     madres, madreDe, fijarMadre, prepDe, fijarPrep, nuevoId,
