@@ -43,6 +43,7 @@
         cod, pres, cli, bod, enTarjeta: !!f.prep.filas[cod], pedidos: lp, desp, parr: d.parr, bolsas: d.bolsas, listo, pedido, falta,
         pedParr: Math.floor(pedido / cli), pedSueltas: r2(pedido - Math.floor(pedido / cli) * cli), pedParrTot: Math.ceil(pedido / cli),
         parrFalta, sueltasFalta: r2(falta - parrFalta * bod), bajar: Math.ceil(falta / bod),
+        parrFaltaCli: Math.floor(falta / cli), sueltasFaltaCli: r2(falta - Math.floor(falta / cli) * cli),
       };
     });
   }
@@ -56,7 +57,7 @@
     return `<div class="card prep" data-pficha="${esc(f.id)}">
       <div class="fijos-cab"><h3>${esc(f.nombre)}</h3><span class="dim">Lo preparado se cuenta en parrillas del cliente; lo que falta se convierte a parrillas de bodega, que son las que hay que bajar.</span></div>
       ${hay ? '' : `<p class="dim" style="margin:6px 0 10px">Sin pedidos de ${esc(f.nombre)} para el ${esc(D.fechaCorta(fecha))}.</p>`}
-      <div class="tablabox"><table><thead><tr><th class="l">Clave</th>${th2('Parrillas', 'listas')}${th2('Bolsas', 'sueltas')}${th2('Preparado', 'bolsas')}${th2('Pedido', 'bolsas')}${th2('Pedido', 'parr + bolsas')}${th2('Falta', 'bolsas')}${th2('Falta', 'parr + sueltas')}${th2('Bajar', 'parrillas')}</tr></thead><tbody>
+      <div class="tablabox"><table><thead><tr><th class="l">Clave</th>${th2('Parrillas', 'listas')}${th2('Bolsas', 'sueltas')}${th2('Preparado', 'bolsas')}${th2('Pedido', 'bolsas')}${th2('Pedido', 'parr + bolsas')}${th2('Falta', 'bolsas')}${th2('Falta bodega', 'parr + bolsas')}${th2('Falta cliente', 'parr + bolsas')}${th2('Bajar', 'parrillas')}</tr></thead><tbody>
       ${filas.map((x) => `<tr><td class="l"><b>${esc(x.cod)}</b><span class="mini">${x.cli} por parrilla al cliente · ${x.bod} en bodega${x.enTarjeta ? '' : ' · no está en la ficha'}${x.desp ? ` · ${n0(x.desp)} ya despachadas` : ''}</span></td>
         <td><input class="inb" inputmode="decimal" data-pp="${esc(x.cod)}" data-pc="parr" value="${esc(x.parr ?? '')}" aria-label="Parrillas listas ${esc(x.cod)}"></td>
         <td><input class="inb" inputmode="decimal" data-pp="${esc(x.cod)}" data-pc="bolsas" value="${esc(x.bolsas ?? '')}" aria-label="Bolsas sueltas ${esc(x.cod)}"></td>
@@ -64,9 +65,10 @@
         <td>${x.pedido ? `<b>${n0(x.pedido)}</b>` : '<span class="dim">—</span>'}</td>
         <td>${x.pedido ? `<b>${n0(x.pedParr)}</b>${x.pedSueltas ? ` + <b>${n2(x.pedSueltas)}</b>` : ''}<span class="mini">${n0(x.pedParrTot)} parrillas</span>` : ''}</td>
         <td class="${x.falta ? 'baja' : ''}"><b>${x.falta ? n2(x.falta) : '—'}</b></td>
-        <td class="dim">${x.falta ? `${n0(x.parrFalta)} + ${n2(x.sueltasFalta)}` : ''}</td>
+        <td>${x.falta ? `<b>${n0(x.parrFalta)}</b> + <b>${n2(x.sueltasFalta)}</b><span class="mini">parrillas de ${n0(x.bod)}</span>` : ''}</td>
+        <td>${x.falta ? `<b>${n0(x.parrFaltaCli)}</b> + <b>${n2(x.sueltasFaltaCli)}</b><span class="mini">parrillas de ${n0(x.cli)}</span>` : ''}</td>
         <td><b>${x.bajar ? n0(x.bajar) : '—'}</b></td></tr>`).join('')}
-      </tbody><tfoot><tr class="totales"><td class="l"><b>TOTAL PARRILLAS</b></td><td></td><td></td><td></td><td></td><td><b>${n0(totParr)}</b></td><td></td><td></td><td></td></tr></tfoot></table></div>
+      </tbody><tfoot><tr class="totales"><td class="l"><b>TOTAL PARRILLAS</b></td><td></td><td></td><td></td><td></td><td><b>${n0(totParr)}</b></td><td></td><td></td><td></td><td></td></tr></tfoot></table></div>
       ${hay ? `<div class="fila" style="margin-top:10px">
         <button class="btn sec" type="button" data-pacc="prep">Marcar preparado</button>
         <button class="btn sec" type="button" data-pacc="todo" ${faltaTot ? 'title="Despacha todo el pedido aunque falte"' : ''}>Despachar completo</button>

@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.10';
+  const VERSION = 'V.2026.11';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -58,6 +58,13 @@
     $('#pdPista').innerHTML = partes.join(' · ') + '. La fecha y el cliente se quedan puestos para seguir agregando.';
   }
   ['#pdProd', '#pdCant', '#pdUnidad', '#pdCliente'].forEach((s) => $(s).addEventListener('input', () => { if (s === '#pdProd') pintarUnidades(); pista(); }));
+  /* Cliente: al entrar a la casilla se borra para escribir el siguiente cliente de una vez
+     (y aparece la lista completa). Si se sale sin escribir nada, vuelve el que estaba. */
+  (() => {
+    const c = $('#pdCliente'); let antes = '';
+    c.addEventListener('focus', () => { antes = c.value; if (antes) { c.value = ''; pista(); } });
+    c.addEventListener('blur', () => { if (!c.value.trim() && antes) { c.value = antes; pista(); pintarFijos(); } });
+  })();
   $('#pdProd').addEventListener('change', () => { pintarUnidades(); pista(); });
   /* ---------- modificar un pedido ----------
      «Editar» sube el pedido al formulario de captura; «Guardar cambios» lo actualiza en su lugar
