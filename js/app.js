@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.11';
+  const VERSION = 'V.2026.12';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -64,7 +64,34 @@
     const c = $('#pdCliente'); let antes = '';
     c.addEventListener('focus', () => { antes = c.value; if (antes) { c.value = ''; pista(); } });
     c.addEventListener('blur', () => { if (!c.value.trim() && antes) { c.value = antes; pista(); pintarFijos(); } });
+    c.addEventListener('change', ponerHabitual);
   })();
+  /* Producto habitual: si en los últimos 90 días el cliente pidió siempre (o casi siempre, 90 %)
+     la misma presentación, al elegirlo se pone sola y el cursor salta a la cantidad.
+     Ej. Lai Lai → 15PL1U. Si se teclea otro producto, manda lo tecleado. */
+  function habitualDe(cliente) {
+    const n = D.normNom(cliente); if (!n) return null;
+    const desde = D.sumarDias(D.hoyISO(), -90), cuenta = {};
+    let tot = 0;
+    D.pedidosLista().forEach((p) => {
+      if (!p || p.borrado || p.estado === 'cancelado' || D.normNom(p.cliente) !== n || (p.fecha || '') < desde) return;
+      const k = p.codigo || p.clave; if (!k) return;
+      cuenta[k] = (cuenta[k] || 0) + 1; tot++;
+    });
+    const top = Object.entries(cuenta).sort((x, y) => y[1] - x[1])[0];
+    return top && tot >= 2 && top[1] / tot >= 0.9 ? { cod: top[0], veces: top[1] } : null;
+  }
+  function ponerHabitual() {
+    const prod = $('#pdProd'); if (editando) return;
+    if (prod.value.trim() && prod.dataset.auto !== '1') return;
+    const h = habitualDe($('#pdCliente').value);
+    if (!h) { if (prod.dataset.auto === '1') { prod.value = ''; prod.dataset.auto = ''; pintarUnidades(); pista(); } return; }
+    prod.value = h.cod; prod.dataset.auto = '1';
+    pintarUnidades(); pista();
+    toast(`${h.cod}: producto habitual de ${$('#pdCliente').value.trim()}`);
+    $('#pdCant').focus();
+  }
+  $('#pdProd').addEventListener('input', () => { $('#pdProd').dataset.auto = ''; });
   $('#pdProd').addEventListener('change', () => { pintarUnidades(); pista(); });
   /* ---------- modificar un pedido ----------
      «Editar» sube el pedido al formulario de captura; «Guardar cambios» lo actualiza en su lugar
