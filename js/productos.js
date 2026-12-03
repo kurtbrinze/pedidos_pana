@@ -52,7 +52,7 @@
         <td class="l"><b>${esc(p.cod)}</b>${D.esDeFabrica(p.cod) ? '' : ' <span class="dim" title="Agregado aquí">· nuevo</span>'}</td>
         <td class="l"><input type="text" data-pp="${esc(p.cod)}" data-k="desc" value="${esc(p.desc || '')}" style="min-width:220px;width:100%"></td>
         <td><input class="inb" type="number" min="1" data-pp="${esc(p.cod)}" data-k="uxb" value="${esc(p.uxb ?? '')}"></td>
-        <td><input class="inb" type="number" min="0" data-pp="${esc(p.cod)}" data-k="bxp" value="${esc(p.bxp ?? '')}"></td>
+        <td>${p.bxpMadre ? `<span title="Viene de la tabla madre Rendimientos y capacidades del Centro de Control${p.bxpPropio != null ? ' (aquí decía ' + esc(p.bxpPropio) + ')' : ''}"><b>${esc(p.bxp)}</b> <span class="dim">madre</span></span>` : `<input class="inb" type="number" min="0" data-pp="${esc(p.cod)}" data-k="bxp" value="${esc(p.bxp ?? '')}">`}</td>
         <td class="l"><input type="text" list="dlClavesProd" data-pp="${esc(p.cod)}" data-k="clave" value="${esc(p.clave || '')}" placeholder="no entra al cálculo" style="width:120px"></td>
         <td><input class="inb" type="number" min="0" step="any" data-pp="${esc(p.cod)}" data-k="eq" value="${esc(p.eq ?? '')}" placeholder="${esc(String(D.eqAuto(p)))}" title="Bolsas de ${esc(p.clave || 'la clave')} por cada bolsa de ${esc(p.cod)}. Vacío = ${esc(String(D.eqAuto(p)))}" ${p.clave ? '' : 'disabled'}></td>
         <td><input type="checkbox" data-pp="${esc(p.cod)}" data-k="activa" ${p.activa !== false ? 'checked' : ''} aria-label="Activo ${esc(p.cod)}"></td></tr>`).join('');

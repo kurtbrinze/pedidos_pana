@@ -31,7 +31,7 @@
     ps.forEach((p) => { if (p.codigo && !cods.includes(p.codigo)) cods.push(p.codigo); });
     return cods.map((cod) => {
       const cfg = f.prep.filas[cod] || {}, pres = D.presentacionDe(cod);
-      const cli = num(cfg.cli) || (pres && num(pres.bxp)) || 1, bod = num(cfg.bod) || cli;
+      const cli = num(cfg.cli) || (pres && D.bxpDe(pres, f.nombre)) || 1, bod = num(cfg.bod) || (pres && num(pres.bxp)) || cli;
       const lp = ps.filter((p) => p.codigo === cod && p.estado !== 'entregado');
       const desp = ps.filter((p) => p.codigo === cod && p.estado === 'entregado').reduce((a, p) => a + num(p.bolsas), 0);
       const d = v[cod] || {};
