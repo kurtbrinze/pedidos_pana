@@ -99,21 +99,22 @@ export default async function handler(req, res) {
     /* Documentos del Centro de Control guardados aparte, uno por nombre:
        - rend: tabla madre de rendimientos y capacidades (tema/rz-rend.js).
        - ventas-AAAA: historial de ventas por día y clave de bodega y despacho (tema/rz-ventas.js).
+       - temporadas: pedidos y programación de producción de temporadas altas (tema/rz-temporadas.js).
        Gana el de `actualizado` más nuevo; el viejo responde 409 con lo que hay. */
     const doc = String((req.query && req.query.doc) || '');
-    if (doc === 'rend' || /^ventas-\d{4}$/.test(doc)) {
+    if (doc === 'rend' || doc === 'temporadas' || /^ventas-\d{4}$/.test(doc)) {
       const bs = await ultimo(`${base}${doc}-`);
       const cur = bs[0] ? await leerJSON(bs[0].url) : null;
       if (req.method === 'GET') return res.status(200).json({ data: cur });
       if (req.method === 'POST') {
         const body = await readBody(req);
         const t = body && (body.rend || body.doc);
-        const valido = t && t.actualizado && (doc === 'rend' ? Array.isArray(t.filas) : t.dias && typeof t.dias === 'object');
+        const valido = t && t.actualizado && (doc === 'rend' ? Array.isArray(t.filas) : doc === 'temporadas' ? Array.isArray(t.temporadas) : t.dias && typeof t.dias === 'object');
         if (!valido) return res.status(400).json({ error: 'Documento inválido' });
         if (cur && cur.actualizado && cur.actualizado > t.actualizado) return res.status(409).json({ data: cur });
         await put(`${base}${doc}.json`, JSON.stringify(t), { access: 'public', addRandomSuffix: true, contentType: 'application/json', cacheControlMaxAge: 60 });
         if (bs.length > 4) await del(bs.slice(4).map((b) => b.url));
-        return res.status(200).json({ data: doc === 'rend' ? t : { actualizado: t.actualizado } });
+        return res.status(200).json({ data: doc === 'ventas' || /^ventas-/.test(doc) ? { actualizado: t.actualizado } : t });
       }
     }
 
