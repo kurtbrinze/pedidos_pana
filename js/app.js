@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.13';
+  const VERSION = 'V.2026.14';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -501,7 +501,28 @@
       ${cods.map((c) => { const p = window.Crudos.promedio(pr, c); return `<tr><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pr.desc[c] || '')}</span></td><td class="l dim">${esc(D.madreDe(c))}</td>
         ${ORDEN.map((w) => `<td>${p[w] ? n0(p[w]) : ''}</td>`).join('')}<td class="dim">${n0(pr.porCodigo[c].reduce((a, b) => a + b, 0))}</td></tr>`; }).join('')}
       </tbody></table></div></details>
-      <p>Control Producción los ve en <b>Promedios</b> con la misma clave de nube, juntos en su clave, para revisarlos y aplicarlos.</p>`;
+      <p>${avisoPromProd()}</p>`;
+  }
+  /* Los promedios que calcula Documentos al cargar los crudos semanales y que Producción aplica solo. */
+  function avisoPromProd() {
+    const pr = D.estado.col.catalogo.promedios || {};
+    let ap = null; try { ap = JSON.parse(localStorage.getItem('panprod_promCrudos') || 'null'); } catch (_) {}
+    const rango = pr.desde ? `venta del ${pr.desde.split('-').reverse().join('/')} al ${pr.hasta.split('-').reverse().join('/')}` : '';
+    if (ap && pr._u && ap.aplicado === pr._u) {
+      const inf = ap.aplicadoInfo || {};
+      return `<b style="color:var(--ok,#00d98a)">Promedio aplicado en Control Producción</b>${inf.cuando ? ' el ' + esc(new Date(inf.cuando).toLocaleString('es-GT')) : ''} (${esc(rango)}${inf.cambian != null ? ', ' + n0(inf.cambian) + ' claves cambiaron' : ''}).`;
+    }
+    return `Control Producción los aplica solo al abrirlo (${esc(rango)}) y avisa en Promedios.`;
+  }
+  /* Si Documentos calculó promedios más nuevos que los de aquí, se toman (y suben a la nube con lo demás). */
+  function tomarPromDocumentos(avisar) {
+    let x = null; try { x = JSON.parse(localStorage.getItem('rz.promCrudos') || 'null'); } catch (_) {}
+    const nuevo = x && x.promedios, cur = D.estado.col.catalogo.promedios;
+    if (!nuevo || !nuevo._u || (cur && (cur._u || 0) >= nuevo._u)) return false;
+    D.estado.col.catalogo.promedios = nuevo; D.guardar();
+    if (avisar) toast(`Promedio de venta actualizado con los crudos semanales (${nuevo.desde.split('-').reverse().join('/')} al ${nuevo.hasta.split('-').reverse().join('/')}). ${avisoPromProd().replace(/<[^>]+>/g, '')}`);
+    if ($('#cruTxt')) $('#cruTxt').innerHTML = resumenCrudos(null);
+    return true;
   }
   $('#btnCrudos').addEventListener('click', async () => {
     $('#cruTxt').textContent = 'Leyendo crudos…';
@@ -623,6 +644,15 @@
   irA('ped');
   traer();
   /* En la laptop: precios del día y respaldo del mes, sin estorbar. */
+  tomarPromDocumentos(true);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'rz.promCrudos') tomarPromDocumentos(true);
+    if (e.key === 'panprod_promCrudos') {
+      let a = null, b = null; try { a = JSON.parse(e.oldValue || 'null'); b = JSON.parse(e.newValue || 'null'); } catch (_) {}
+      if (b && b.aplicado && (!a || a.aplicado !== b.aplicado)) toast(avisoPromProd().replace(/<[^>]+>/g, ''));
+      if ($('#cruTxt') && D.estado.col.catalogo.promedios) $('#cruTxt').innerHTML = resumenCrudos(null);
+    }
+  });
   setTimeout(async () => {
     const c = await window.Crudos.alAbrir();
     if (c) toast(`Crudos de la semana leídos: ${n0(c.clientes)} clientes, ${n0(Object.keys(c.porCodigo).length)} códigos`);
