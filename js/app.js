@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.14';
+  const VERSION = 'V.2026.15';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -107,7 +107,7 @@
     const u = p.pidio === 'uni' && pres ? 'uni' : p.pidio === 'parr' && pres && pres.bxp > 0 ? 'parr' : 'bol';
     $('#pdUnidad').value = u;
     $('#pdCant').value = u === 'uni' ? (Number(p.unidades) || 0) : u === 'parr' ? Math.round((Number(p.bolsas) || 0) / pres.bxp * 100) / 100 : (Number(p.bolsas) || 0);
-    $('#pdCuenta').checked = !!p.cuenta;
+    $('#pdCuenta').checked = !!p.cuenta; $('#pdTemp').checked = !!p.temporada;
     $('#btnAgregar').textContent = 'Guardar cambios';
     $('#btnCancelarEd').hidden = false;
     const ed = $('#pdEditando'); ed.hidden = false;
@@ -121,7 +121,7 @@
     $('#btnAgregar').textContent = 'Agregar';
     $('#btnCancelarEd').hidden = true;
     $('#pdEditando').hidden = true;
-    $('#pdProd').value = ''; $('#pdCant').value = ''; $('#pdCuenta').checked = false;
+    $('#pdProd').value = ''; $('#pdCant').value = ''; $('#pdCuenta').checked = false; $('#pdTemp').checked = false;
     pintarUnidades(); pista();
   }
   $('#btnCancelarEd').addEventListener('click', terminarEdicion);
@@ -135,7 +135,7 @@
       const p = D.estado.col.pedidos[editando];
       if (!p) { terminarEdicion(); return toast('Ese pedido ya no existe'); }
       const codigo = c.pres ? c.pres.cod : '';
-      const campos = { fecha, cliente, clave: c.el.clave, codigo, bolsas: c.bolsas, unidades: c.unidades, eq: c.pres ? D.eqDe(c.pres) : 1, cuenta: $('#pdCuenta').checked && !!c.el.clave, pidio: c.u, editado: new Date().toISOString() };
+      const campos = { fecha, cliente, clave: c.el.clave, codigo, bolsas: c.bolsas, unidades: c.unidades, eq: c.pres ? D.eqDe(c.pres) : 1, cuenta: $('#pdCuenta').checked && !$('#pdTemp').checked && !!c.el.clave, temporada: $('#pdTemp').checked && !!c.el.clave, pidio: c.u, editado: new Date().toISOString() };
       /* Si cambió el cliente o el producto, el precio guardado ya no aplica: se toma el de la lista. */
       if (codigo !== (p.codigo || '') || D.normNom(cliente) !== D.normNom(p.cliente || '')) {
         const pr = D.precioDe(cliente, codigo);
@@ -148,14 +148,17 @@
     }
     D.nuevoPedido({
       fecha, cliente, clave: c.el.clave, codigo: c.pres ? c.pres.cod : '',
-      bolsas: c.bolsas, unidades: c.unidades, cuenta: $('#pdCuenta').checked, pidio: c.u,
+      bolsas: c.bolsas, unidades: c.unidades, cuenta: $('#pdCuenta').checked, temporada: $('#pdTemp').checked && !!c.el.clave, pidio: c.u,
     });
     toast(`Agregado: ${c.pres ? c.pres.cod : c.el.clave} ${n0(c.bolsas)} b para ${cliente || 'sin cliente'}`);
     pintarFijos();
-    $('#pdProd').value = ''; $('#pdCant').value = ''; $('#pdCuenta').checked = false;
+    $('#pdProd').value = ''; $('#pdCant').value = ''; $('#pdCuenta').checked = false; $('#pdTemp').checked = false;
     pintarUnidades(); pista(); $('#pdProd').focus();
   }
   $('#btnAgregar').addEventListener('click', agregar);
+  /* Un pedido suma al sugerido normal o va a la Temporada (Programa de planta), nunca a los dos. */
+  $('#pdTemp').addEventListener('change', (e) => { if (e.target.checked) $('#pdCuenta').checked = false; });
+  $('#pdCuenta').addEventListener('change', (e) => { if (e.target.checked) $('#pdTemp').checked = false; });
   $('#pdCant').addEventListener('keydown', (e) => { if (e.key === 'Enter') agregar(); });
 
   // ---------- fijos del día ----------
@@ -241,6 +244,7 @@
       + kpi('Bolsas comprometidas', n0(vivos.reduce((a, p) => a + (Number(p.bolsas) || 0), 0)))
       + (valor ? kpi('Valor por despachar', q(valor)) : '')
       + kpi('Suman al sugerido', n0(suman), suman ? 'alerta' : '')
+      + (vivos.some((p) => p.temporada) ? kpi('Van a Temporada', n0(vivos.filter((p) => p.temporada).length)) : '')
       + kpi('Vencidos sin cerrar', n0(por.vencido), por.vencido ? 'alerta' : 'bien');
 
     const av = [];
@@ -258,9 +262,9 @@
     const vis = visibles();
     $('#btnExcel').disabled = !vis.length;
     $('#thead').innerHTML = `<tr><th class="l">Día entrega</th><th class="l">Cliente</th><th class="l">Producto</th>
-      <th>Unidades</th><th>Bolsas</th><th>QQ</th><th>Valor</th><th class="l">Suma</th><th class="l">Producir antes de</th><th class="l">Estado</th><th class="l"></th></tr>`;
+      <th>Unidades</th><th>Bolsas</th><th>QQ</th><th>Valor</th><th class="l">Suma</th><th class="l" title="Va al Programa de planta (Temporada Despacho)">Temp.</th><th class="l">Producir antes de</th><th class="l">Estado</th><th class="l"></th></tr>`;
     if (!vis.length) {
-      $('#tbody').innerHTML = `<tr><td colspan="11" class="l dim" style="padding:18px">${lista.length ? 'No hay pedidos con ese filtro.' : 'Todavía no hay pedidos. Agrega el primero arriba, o tráelos de Control Producción en Ajustes.'}</td></tr>`;
+      $('#tbody').innerHTML = `<tr><td colspan="12" class="l dim" style="padding:18px">${lista.length ? 'No hay pedidos con ese filtro.' : 'Todavía no hay pedidos. Agrega el primero arriba, o tráelos de Control Producción en Ajustes.'}</td></tr>`;
       return;
     }
     $('#tbody').innerHTML = vis.map((p) => {
@@ -279,6 +283,7 @@
         <td class="dim">${qq == null ? '' : n2(qq)}</td>
         <td class="dim">${(() => { const v = D.valorDe(p); return v == null ? '' : q(v); })()}</td>
         <td class="l"><input type="checkbox" data-cuenta="${esc(p.id)}" ${p.cuenta ? 'checked' : ''} ${sinCalc ? 'disabled' : ''} title="${sinCalc ? 'Esta presentación no se produce en Producción' : 'Suma al sugerido de producción'}"></td>
+        <td class="l"><input type="checkbox" data-temp="${esc(p.id)}" ${p.temporada ? 'checked' : ''} ${sinCalc ? 'disabled' : ''} title="${sinCalc ? 'Esta presentación no se produce en Producción' : 'Va al Programa de planta (Temporada Despacho)'}"></td>
         <td class="l ${hoyProd ? '' : 'dim'}">${p.clave ? esc(D.fechaCorta(D.sumarDias(p.fecha, -ant))) + (hoyProd ? ' <span class="chipe hoy">hoy</span>' : ant ? ` <span class="mini" style="display:inline">${ant} d antes</span>` : '') : ''}</td>
         <td class="l"><span class="chipe ${et[0]}">${esc(et[1])}</span>${e === 'vencido' ? '<span class="mini">fecha pasada</span>' : ''}</td>
         <td class="l acc">${f === 'pendiente'
@@ -304,9 +309,10 @@
     }
   });
   document.addEventListener('change', (e) => {
-    const b = e.target.closest('[data-bolsas]'), c = e.target.closest('[data-cuenta]');
+    const b = e.target.closest('[data-bolsas]'), c = e.target.closest('[data-cuenta]'), tp = e.target.closest('[data-temp]');
     if (b) { const v = Math.max(0, Math.round(Number(b.value) || 0)); const p = D.estado.col.pedidos[b.dataset.bolsas]; if (p) { const pres = p.codigo && D.presentacionDe(p.codigo); D.cambiar(p.id, { bolsas: v, unidades: pres ? v * (Number(pres.uxb) || 1) : p.unidades }); } }
-    if (c) D.cambiar(c.dataset.cuenta, { cuenta: c.checked });
+    if (c) D.cambiar(c.dataset.cuenta, c.checked ? { cuenta: true, temporada: false } : { cuenta: false });
+    if (tp) D.cambiar(tp.dataset.temp, tp.checked ? { temporada: true, cuenta: false } : { temporada: false });
   });
   $('#fFecha').addEventListener('change', (e) => { ui.fFecha = e.target.value; pintar(); });
   $('#btnFechaNo').addEventListener('click', () => { ui.fFecha = ''; pintar(); });
@@ -318,9 +324,9 @@
     return [p.fecha, p.cliente || '', p.codigo || '', pres ? pres.desc || '' : ((D.producto(p.clave) || {}).alias || ''), p.clave || '',
       Number(p.unidades) || 0, Number(p.bolsas) || 0, pres && pres.bxp ? Math.round((Number(p.bolsas) || 0) / pres.bxp * 100) / 100 : '',
       qq == null ? '' : Math.round(qq * 100) / 100, pr == null ? '' : Math.round(pr * 100) / 100, v == null ? '' : Math.round(v * 100) / 100,
-      p.cuenta ? 'Sí' : 'No', ({ uni: 'Unidades', bol: 'Bolsas', parr: 'Parrillas' })[p.pidio] || '', ETIQ[fino(p)][1]];
+      p.cuenta ? 'Sí' : 'No', p.temporada ? 'Sí' : 'No', ({ uni: 'Unidades', bol: 'Bolsas', parr: 'Parrillas' })[p.pidio] || '', ETIQ[fino(p)][1]];
   }
-  const COLS_X = ['Día entrega', 'Cliente', 'Código', 'Descripción', 'Clave', 'Unidades', 'Bolsas', 'Parrillas', 'QQ', 'Precio', 'Valor', 'Suma al sugerido', 'Pidió en', 'Estado'];
+  const COLS_X = ['Día entrega', 'Cliente', 'Código', 'Descripción', 'Clave', 'Unidades', 'Bolsas', 'Parrillas', 'QQ', 'Precio', 'Valor', 'Suma al sugerido', 'Va a Temporada', 'Pidió en', 'Estado'];
   async function bajarExcel(lista, nombre) {
     const { blob } = await window.Excel.escribirLibro([{ nombre: 'Pedidos', cols: COLS_X, filas: lista.map(filaExcel) }], nombre);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
