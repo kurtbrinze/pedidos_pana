@@ -43,6 +43,8 @@ input[type=checkbox]{accent-color:#00d98a;width:17px;height:17px}
 .sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--tx2);min-height:38px}
 .chks{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;align-self:flex-end}.chks .sw{min-height:22px}
 .botones{display:flex;gap:8px;flex-wrap:nowrap}
+.chks3{gap:0}.chks3 .sw{min-height:20px;font-size:13px;line-height:20px}
+.botonesPd{gap:6px}.botonesPd .btn{padding:7px 12px;font-size:13px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border-radius:10px;background:var(--grad);color:#04120B;font-weight:600;font-size:13.5px}
 .btn.sec{background:var(--s2);color:var(--tx);border:1px solid var(--line2);font-weight:500}
 .btn.mini{min-height:30px;padding:0 10px;font-size:12px}
