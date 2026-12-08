@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.16';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
+<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.17';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0D0F12">
@@ -70,6 +70,9 @@
         <div class="chks">
           <label class="sw" title="Sólo los marcados suman al sugerido de producción"><input type="checkbox" id="pdCuenta"> Suma Sugerido</label>
           <label class="sw" title="Pedido nuevo o extra de un producto con producción propia: va al Programa de planta en Temporadas (Despacho) y no al sugerido normal"><input type="checkbox" id="pdTemp"> Temporada</label>
+        </div>
+        <div class="chks">
+          <label class="sw" title="Aparece en la Agenda el día de despacho, en «Por programar», para programar su ruta"><input type="checkbox" id="pdAgenda"> Agenda</label>
         </div>
         <div class="botones">
           <button class="btn" id="btnAgregar" type="button">Agregar</button>
