@@ -83,6 +83,7 @@ td.acc .btn{margin-left:4px;display:inline-flex}
 .chipe.entr{color:var(--g);border-color:color-mix(in srgb,var(--rz-tx,#F3F4F6) 35%,transparent)}
 .chipe.canc{color:var(--tx3)}
 .chipe.suma{color:#ffb86b;border-color:rgba(255,184,107,.45)}
+.chipe.temp{color:#8ab4ff;border-color:rgba(138,180,255,.45)}
 details.det summary{cursor:pointer;list-style:none}
 details.det summary::-webkit-details-marker{display:none}
 details.det[open] > summary td{background:color-mix(in srgb,var(--rz-tx,#F3F4F6) 5%,transparent)}

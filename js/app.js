@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.18';
+  const VERSION = 'V.2026.19';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -373,17 +373,19 @@
     const parrB = (b, pres, cli) => { const bxp = pres && D.bxpDe(pres, cli); b = Number(b) || 0; if (!bxp) return ''; const pa = Math.floor(b / bxp), su = Math.round(b - pa * bxp); return `${n0(pa)} + ${n0(su)}`; };
     const chip = (p) => { const t = ETIQ[fino(p)]; return `<span class="chipe ${t[0]}">${esc(t[1])}</span>`; };
     if (ui.rAgr === 'cli') { pintarResumenCliente(ps, valTot, suma, parrB, chip); return; }
+    const enPrep = new Set(D.prepCfg().productos);
+    const chkPrep = (c) => `<label class="dim" data-prodprep style="display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap" title="Su tarjeta queda en Preparación hasta que lo desmarques"><input type="checkbox" data-prodprep="${esc(c)}" ${enPrep.has(c) ? 'checked' : ''}> A Preparación</label>`;
     $('#resTabla').innerHTML = `<table><thead><tr><th class="l">Clave</th><th class="l">Presentaciones</th><th>Clientes</th><th>Unidades</th><th>Bolsas</th>${valTot ? '<th>Valor</th>' : ''}<th class="l"></th></tr></thead>
       ${filas.map((f) => `<tbody><tr class="fila-res" data-abre="${esc(f.k)}" style="cursor:pointer">
         <td class="l"><b>${esc(f.k)}</b></td>
         <td class="l">${[...f.pres.keys()].map(esc).join(' · ')}</td>
         <td>${n0(f.clientes)}</td><td class="dim">${f.uni ? n0(f.uni) : ''}</td><td><b>${n0(f.bol)}</b></td>${valTot ? `<td class="dim">${f.val ? q(f.val) : ''}</td>` : ''}
-        <td class="l">${f.suma ? '<span class="chipe suma">Suma</span>' : ''} <span class="dim">▾</span></td></tr>
+        <td class="l">${f.pres.size === 1 ? chkPrep([...f.pres.keys()][0]) : ''} ${f.suma ? '<span class="chipe suma">Suma</span>' : ''} <span class="dim">▾</span></td></tr>
         <tr data-det="${esc(f.k)}" hidden><td colspan="${valTot ? 7 : 6}" class="l"><div class="detalle"><table><thead><tr><th class="l">Presentación</th><th class="l">Cliente</th><th>Unidades</th><th>Bolsas</th><th>Parrillas + bolsas</th><th class="l">Estado</th></tr></thead><tbody>
           ${[...f.pres.entries()].sort((a, b) => suma(b[1], 'bolsas') - suma(a[1], 'bolsas')).map(([c, l]) => {
             const pres = D.presentacionDe(c);
             return `<tr class="sub-t"><td class="l"><b>${esc(c)}</b> <span class="dim">${esc(pres ? pres.desc : '')}</span></td><td class="l dim">${n0(l.length)} cliente${l.length === 1 ? '' : 's'}</td>
-              <td class="dim">${suma(l, 'unidades') ? n0(suma(l, 'unidades')) : ''}</td><td><b>${n0(suma(l, 'bolsas'))}</b></td><td class="pb">${parrB(suma(l, 'bolsas'), pres)}</td><td></td></tr>`
+              <td class="dim">${suma(l, 'unidades') ? n0(suma(l, 'unidades')) : ''}</td><td><b>${n0(suma(l, 'bolsas'))}</b></td><td class="pb">${parrB(suma(l, 'bolsas'), pres)}</td><td class="l">${chkPrep(c)}</td></tr>`
               + l.slice().sort((a, b) => b.bolsas - a.bolsas).map((p) => `<tr><td></td><td class="l">${esc(p.cliente || 'sin cliente')}</td><td class="dim">${p.unidades ? n0(p.unidades) : ''}</td><td><b>${n0(p.bolsas)}</b></td>
               <td class="pb dim">${parrB(p.bolsas, pres, p.cliente)}</td><td class="l">${chip(p)}</td></tr>`).join('');
           }).join('')}
@@ -417,10 +419,19 @@
   }
   document.querySelectorAll('[data-agr]').forEach((b) => b.addEventListener('click', () => { ui.rAgr = b.dataset.agr; try { localStorage.setItem('pedidos.resAgrupa', ui.rAgr); } catch (_) {} pintar(); }));
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-prodprep]')) return;
     const f = e.target.closest('[data-abre]'); if (!f) return;
     const d = document.querySelector(`tr[data-det="${CSS.escape(f.dataset.abre)}"]`); if (d) d.hidden = !d.hidden;
   });
   $('#rFecha').addEventListener('change', (e) => { ui.rFecha = e.target.value; pintar(); });
+  /* Producto a Preparación: queda fijo hasta que se desmarque (no se repinta para no cerrar el detalle abierto). */
+  document.addEventListener('change', (e) => {
+    const t = e.target.closest('input[data-prodprep]'); if (!t) return;
+    const c = t.dataset.prodprep, l = new Set(D.prepCfg().productos); if (t.checked) l.add(c); else l.delete(c);
+    D.fijarPrepCfg({ productos: [...l] });
+    document.querySelectorAll(`input[data-prodprep="${CSS.escape(c)}"]`).forEach((x) => { x.checked = t.checked; });
+    toast(t.checked ? `${c}: su tarjeta queda en Preparación` : `${c} ya no va a Preparación`);
+  });
   $('#rAnt').addEventListener('click', () => { ui.rFecha = D.sumarDias(diaResumen(), -1); pintar(); });
   $('#rSig').addEventListener('click', () => { ui.rFecha = D.sumarDias(diaResumen(), 1); pintar(); });
   $('#btnResExcel').addEventListener('click', () => { const iso = diaResumen(); bajarExcel(pedidosDelDia(iso), `pedidos ${iso}.xlsx`); });

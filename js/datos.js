@@ -259,6 +259,15 @@
     guardar();
   }
 
+  /* Qué más va a Preparación además de los clientes con ficha: productos (presentaciones) y rutas de temporada.
+     Queda fijo hasta que se quite. `prepcfg` = { productos:[cod], rutas:{ <temporadaId>: [ruta] } }. */
+  const prepCfg = () => { const c = estado.col.catalogo.prepcfg || {}; return { productos: c.productos || [], rutas: c.rutas || {} }; };
+  function fijarPrepCfg(cambio) {
+    const cur = prepCfg(), nuevo = { ...cur, ...cambio };
+    estado.col.catalogo.prepcfg = { tipo: 'prepcfg', productos: nuevo.productos, rutas: nuevo.rutas, _u: ahora() };
+    guardar();
+  }
+
   // ---------- precios (de los cierres de Resumen de Rutas) ----------
   /* El crudo del sistema trae el monto facturado por línea: precio = monto /
      cantidad, el más reciente por cliente y código. El índice completo vive
@@ -457,7 +466,7 @@
     presentaciones, presentacionesActivas, presentacionDe, bxpDe, eqDe, eqAuto, producto, productos, elegir, guardarPres, esDeFabrica,
     nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
-    madres, madreDe, fijarMadre, prepDe, fijarPrep, nuevoId,
+    madres, madreDe, fijarMadre, prepDe, fijarPrep, prepCfg, fijarPrepCfg, nuevoId,
     sistema, preciosLocales, guardarSistema, preciosDe, precioDe, valorDe, guardar, leer, grabar,
     sync, sincronizar, fijarClave, clave, archivoDelMes,
     hayProduccion, catalogoDeProduccion, pedidosDeProduccion,
