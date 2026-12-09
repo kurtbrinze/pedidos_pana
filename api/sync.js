@@ -101,10 +101,11 @@ export default async function handler(req, res) {
        - ventas-AAAA: historial de ventas por día y clave de bodega y despacho (tema/rz-ventas.js).
        - temporadas: pedidos y programación de producción de temporadas altas (tema/rz-temporadas.js).
        - clientes: maestro de clientes por cadena (tema/rz-clientes.js del Centro de Control).
+       - enviado: lo despachado de las claves de temporada por día y cliente (tema/rz-enviado.js).
        - eventos: fechas especiales y sus factores de venta por código (tema/rz-eventos.js).
        Gana el de `actualizado` más nuevo; el viejo responde 409 con lo que hay. */
     const doc = String((req.query && req.query.doc) || '');
-    if (doc === 'rend' || doc === 'clientes' || doc === 'temporadas' || doc === 'eventos' || /^ventas-\d{4}$/.test(doc)) {
+    if (doc === 'rend' || doc === 'clientes' || doc === 'enviado' || doc === 'temporadas' || doc === 'eventos' || /^ventas-\d{4}$/.test(doc)) {
       const bs = await ultimo(`${base}${doc}-`);
       const cur = bs[0] ? await leerJSON(bs[0].url) : null;
       if (req.method === 'GET') return res.status(200).json({ data: cur });
