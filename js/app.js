@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.19';
+  const VERSION = 'V.2026.20';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -285,7 +285,7 @@
         <td class="l"><input type="checkbox" data-cuenta="${esc(p.id)}" ${p.cuenta ? 'checked' : ''} ${sinCalc ? 'disabled' : ''} title="${sinCalc ? 'Esta presentación no se produce en Producción' : 'Suma al sugerido de producción'}"></td>
         <td class="l"><input type="checkbox" data-temp="${esc(p.id)}" ${p.temporada ? 'checked' : ''} ${sinCalc ? 'disabled' : ''} title="${sinCalc ? 'Esta presentación no se produce en Producción' : 'Va al Programa de planta (Temporada Despacho)'}"></td>
         <td class="l"><input type="checkbox" data-agenda="${esc(p.id)}" ${p.agenda ? 'checked' : ''} title="Aparece en la Agenda el día de despacho"></td>
-        <td class="l ${hoyProd ? '' : 'dim'}">${p.clave ? esc(D.fechaCorta(D.sumarDias(p.fecha, -ant))) + (hoyProd ? ' <span class="chipe hoy">hoy</span>' : ant ? ` <span class="mini" style="display:inline">${ant} d antes</span>` : '') : ''}</td>
+        <td class="l ${hoyProd ? '' : 'dim'}">${p.clave && p.cuenta && !sinCalc ? esc(D.fechaCorta(D.sumarDias(p.fecha, -ant))) + (hoyProd ? ' <span class="chipe hoy">hoy</span>' : ant ? ` <span class="mini" style="display:inline">${ant} d antes</span>` : '') : ''}</td>
         <td class="l"><span class="chipe ${et[0]}">${esc(et[1])}</span>${e === 'vencido' ? '<span class="mini">fecha pasada</span>' : ''}</td>
         <td class="l acc">${f === 'pendiente'
           ? `<button class="btn sec mini" type="button" data-preparado="${esc(p.id)}">Preparado</button>`
