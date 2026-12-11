@@ -454,6 +454,9 @@
       };
       const datos = {
         dias: [dia(hoy), dia(sumarDias(hoy, 1))],
+        /* La tarjeta del Centro navega por días (arriba el día que se ve, abajo el siguiente):
+           de una semana atrás a dos adelante. */
+        serie: (() => { const fs = new Set(); for (let k = -7; k <= 15; k++) fs.add(sumarDias(hoy, k)); return [...fs].sort().map(dia); })(),
         vencidos: pedidosLista().filter((p) => estadoPedido(p) === 'vencido').length,
         pendientes: pedidosVivos().length,
         suman: pedidosVivos().filter((p) => p.cuenta).length,
