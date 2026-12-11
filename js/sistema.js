@@ -207,7 +207,7 @@
       { nombre: 'Por cliente', cols: ['Cliente', 'Pedidos', 'Días con pedido', 'Unidades', 'Bolsas', 'Valor', 'Lo que más pide (bolsas)'], filas: porCli },
       { nombre: 'Productos más pedidos', cols: ['#', 'Código', 'Descripción', 'Clientes', 'Unidades', 'Bolsas', '% de bolsas', 'Valor'], filas: porProd },
       { nombre: 'Por semana', cols: ['Lunes', 'Semana', 'Semana WM', 'Pedidos', 'Clientes', 'Unidades', 'Bolsas', 'Valor'], filas: porSem },
-      { nombre: 'Info', cols: ['Dato', 'Valor'], filas: [['Reporte', titulo], ['Generado', new Date().toLocaleString('es-GT')], ['Pedidos', ps.length],
+      { nombre: 'Info', cols: ['Dato', 'Valor'], filas: [['Reporte', titulo], ['Generado', D.fechaHora(new Date())], ['Pedidos', ps.length],
         ['Precios', 'Del crudo de Resumen de Rutas: monto facturado / cantidad, por cliente. Valor = bolsas × precio.'], ['Cancelados', 'No se incluyen']] },
     ];
   }

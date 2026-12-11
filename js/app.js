@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.20';
+  const VERSION = 'V.2026.21';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -443,7 +443,7 @@
     $('#syncTxt').innerHTML = !D.clave() ? 'Sin clave: los pedidos quedan sólo en este equipo.'
       : s.estado === 'error' ? `<span style="color:var(--rj)">No se pudo sincronizar: ${esc(s.error)}</span>`
         + (/almac/i.test(s.error) ? '<br>Falta conectar un almacén <b>Blob</b> al proyecto <b>pedidos_pana</b> en Vercel (Storage → Create → Blob → conectar al proyecto).' : '')
-      : `Última sincronización: <b>${s.ultima ? new Date(s.ultima).toLocaleString('es-GT') : '—'}</b>.`;
+      : `Última sincronización: <b>${s.ultima ? D.fechaHora(s.ultima) : '—'}</b>.`;
     $('#btnTraer').disabled = !D.hayProduccion(); $('#btnCatalogo').disabled = !D.hayProduccion();
     if (!D.hayProduccion() && !$('#traerTxt').dataset.hecho) $('#traerTxt').innerHTML = 'En este equipo no hay datos de Control Producción a la vista. Abre esta app desde el <b>Centro de Control</b> en el equipo donde usas Producción.';
     const pres = D.presentaciones(), prods = D.productos();
@@ -477,7 +477,7 @@
     const sis = D.sistema();
     const fichas = D.fichas(), ligadas = fichas.filter((f) => f.codSis).length;
     $('#preTxt').innerHTML = (sis
-      ? `Clientes del sistema: <b>${n0(sis.clientes.length)}</b>, leídos de ${n0(sis.cierres)} cierres (${esc(D.fechaCorta(sis.desde))} a ${esc(D.fechaCorta(sis.hasta))}), el ${esc(new Date(sis.actualizado).toLocaleString('es-GT'))}.`
+      ? `Clientes del sistema: <b>${n0(sis.clientes.length)}</b>, leídos de ${n0(sis.cierres)} cierres (${esc(D.fechaCorta(sis.desde))} a ${esc(D.fechaCorta(sis.hasta))}), el ${esc(D.fechaHora(sis.actualizado))}.`
       : 'Todavía no se han leído los cierres de Resumen de Rutas.')
       + ` Fichas con código del sistema: <b>${n0(ligadas)}</b> de ${n0(fichas.length)}.`
       + (S.soporta() ? '' : '<br>En este equipo no se pueden leer carpetas: hazlo en la laptop (Chrome o Edge). Los precios llegan aquí por la nube.');
@@ -507,7 +507,7 @@
     $('#btnCruDir').textContent = st.estado === 'sin' ? 'Elegir carpeta' : 'Cambiar carpeta';
     $('#btnCruDir').disabled = $('#btnCrudos').disabled = !S.soporta();
     const pr = D.estado.col.catalogo.promedios;
-    $('#cruUlt').innerHTML = pr ? `Última lectura: <b>${esc(new Date(pr.cargado).toLocaleString('es-GT'))}</b> · ${esc(D.fechaCorta(pr.desde))} a ${esc(D.fechaCorta(pr.hasta))}` : 'Todavía no se han leído.';
+    $('#cruUlt').innerHTML = pr ? `Última lectura: <b>${esc(D.fechaHora(pr.cargado))}</b> · ${esc(D.fechaCorta(pr.desde))} a ${esc(D.fechaCorta(pr.hasta))}` : 'Todavía no se han leído.';
   }
   function resumenCrudos(r) {
     const pr = D.estado.col.catalogo.promedios;
@@ -526,10 +526,10 @@
   function avisoPromProd() {
     const pr = D.estado.col.catalogo.promedios || {};
     let ap = null; try { ap = JSON.parse(localStorage.getItem('panprod_promCrudos') || 'null'); } catch (_) {}
-    const rango = pr.desde ? `venta del ${pr.desde.split('-').reverse().join('/')} al ${pr.hasta.split('-').reverse().join('/')}` : '';
+    const rango = pr.desde ? `venta del ${D.fechaLarga(pr.desde)} al ${D.fechaLarga(pr.hasta)}` : '';
     if (ap && pr._u && ap.aplicado === pr._u) {
       const inf = ap.aplicadoInfo || {};
-      return `<b style="color:var(--ok,#00d98a)">Promedio aplicado en Control Producción</b>${inf.cuando ? ' el ' + esc(new Date(inf.cuando).toLocaleString('es-GT')) : ''} (${esc(rango)}${inf.cambian != null ? ', ' + n0(inf.cambian) + ' claves cambiaron' : ''}).`;
+      return `<b style="color:var(--ok,#00d98a)">Promedio aplicado en Control Producción</b>${inf.cuando ? ' el ' + esc(D.fechaHora(inf.cuando)) : ''} (${esc(rango)}${inf.cambian != null ? ', ' + n0(inf.cambian) + ' claves cambiaron' : ''}).`;
     }
     return `Control Producción los aplica solo al abrirlo (${esc(rango)}) y avisa en Promedios.`;
   }
@@ -539,7 +539,7 @@
     const nuevo = x && x.promedios, cur = D.estado.col.catalogo.promedios;
     if (!nuevo || !nuevo._u || (cur && (cur._u || 0) >= nuevo._u)) return false;
     D.estado.col.catalogo.promedios = nuevo; D.guardar();
-    if (avisar) toast(`Promedio de venta actualizado con los crudos semanales (${nuevo.desde.split('-').reverse().join('/')} al ${nuevo.hasta.split('-').reverse().join('/')}). ${avisoPromProd().replace(/<[^>]+>/g, '')}`);
+    if (avisar) toast(`Promedio de venta actualizado con los crudos semanales (${D.fechaLarga(nuevo.desde)} al ${D.fechaLarga(nuevo.hasta)}). ${avisoPromProd().replace(/<[^>]+>/g, '')}`);
     if ($('#cruTxt')) $('#cruTxt').innerHTML = resumenCrudos(null);
     return true;
   }
