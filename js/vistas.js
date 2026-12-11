@@ -312,7 +312,7 @@
     const sem = [];
     for (let ini = ten.datos.ini; ini <= ten.datos.fin; ini = D.sumarDias(ini, 7)) {
       const [, m, d] = ini.split('-');
-      sem.push({ ini, v: 0, ped: 0, corta: d + '/' + m, cod: ten.wm ? 'WM' + S.semWM(ini).slice(4) : S.semISO(ini).slice(5), etq: (ten.wm ? 'Semana WM ' + S.semWM(ini) : 'Semana ' + S.semISO(ini)) + ' (desde ' + D.fechaCorta(ini) + ')' });
+      sem.push({ ini, v: 0, ped: 0, corta: D.fechaDM(ini), cod: ten.wm ? 'WM' + S.semWM(ini).slice(4) : S.semISO(ini).slice(5), etq: (ten.wm ? 'Semana WM ' + S.semWM(ini) : 'Semana ' + S.semISO(ini)) + ' (desde ' + D.fechaCorta(ini) + ')' });
     }
     const idx = new Map(sem.map((s, i) => [s.ini, i]));
     ps.forEach((p) => { const i = idx.get(S.inicioSemana(p.fecha, ten.wm)); if (i != null) { sem[i].v += val(p); sem[i].ped++; } });

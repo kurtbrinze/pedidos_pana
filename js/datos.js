@@ -41,8 +41,14 @@
     if (!iso) return '';
     const [y, m, d] = iso.split('-').map(Number);
     const f = new Date(y, m - 1, d, 12);
-    return DIAS[f.getDay()].slice(0, 3).toUpperCase() + ' ' + pad(d) + '/' + pad(m);
+    return DIAS[f.getDay()].slice(0, 3).toUpperCase() + ' ' + pad(d) + '/' + MESES[m - 1];
   }
+  /* Fechas en pantalla y reportes: 11/DIC/2026 (los datos siguen en aaaa-mm-dd). */
+  const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+  function fechaLarga(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + MESES[+m[2] - 1] + '/' + m[1] : ''; }
+  function fechaDM(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + MESES[+m[2] - 1] : ''; }
+  /** Fecha y hora de un momento (Date, número o texto ISO): 11/DIC/2026 10:52. */
+  function fechaHora(t) { const d = t instanceof Date ? t : new Date(t); if (isNaN(d)) return ''; return pad(d.getDate()) + '/' + MESES[d.getMonth()] + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
   // ---------- catálogo ----------
   /* Las presentaciones de fábrica con lo que se trajo de Producción encima
@@ -462,7 +468,7 @@
   }
 
   raiz.Datos = {
-    estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta,
+    estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta, fechaLarga, fechaDM, fechaHora, MESES,
     presentaciones, presentacionesActivas, presentacionDe, bxpDe, eqDe, eqAuto, producto, productos, elegir, guardarPres, esDeFabrica,
     nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
