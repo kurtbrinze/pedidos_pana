@@ -55,7 +55,8 @@
         <td>${p.bxpMadre ? `<span title="Viene de la tabla madre Rendimientos y capacidades del Centro de Control${p.bxpPropio != null ? ' (aquí decía ' + esc(p.bxpPropio) + ')' : ''}"><b>${esc(p.bxp)}</b> <span class="dim">madre</span></span>` : `<input class="inb" type="number" min="0" data-pp="${esc(p.cod)}" data-k="bxp" value="${esc(p.bxp ?? '')}">`}</td>
         <td class="l"><input type="text" list="dlClavesProd" data-pp="${esc(p.cod)}" data-k="clave" value="${esc(p.clave || '')}" placeholder="no entra al cálculo" style="width:120px"></td>
         <td><input class="inb" type="number" min="0" step="any" data-pp="${esc(p.cod)}" data-k="eq" value="${esc(p.eq ?? '')}" placeholder="${esc(String(D.eqAuto(p)))}" title="Bolsas de ${esc(p.clave || 'la clave')} por cada bolsa de ${esc(p.cod)}. Vacío = ${esc(String(D.eqAuto(p)))}" ${p.clave ? '' : 'disabled'}></td>
-        <td><input type="checkbox" data-pp="${esc(p.cod)}" data-k="activa" ${p.activa !== false ? 'checked' : ''} aria-label="Activo ${esc(p.cod)}"></td></tr>`).join('');
+        <td><input type="checkbox" data-pp="${esc(p.cod)}" data-k="activa" ${p.activa !== false ? 'checked' : ''} aria-label="Activo ${esc(p.cod)}"></td>
+        <td><button type="button" class="btn sec mini" data-guardar="${esc(p.cod)}" style="min-width:96px">${Date.now() - ((ui.ok || {})[p.cod] || 0) < 2500 ? '✓ Guardado' : 'Guardar'}</button></td></tr>`).join('');
     const N = nuevos();
     let bloqueN;
     if (!N) bloqueN = `<p class="sub">Lee los crudos semanales (Ajustes → Crudos semanales) para ver aquí los productos que se despachan y todavía no están en el catálogo.</p>`;
@@ -75,13 +76,13 @@
     el.innerHTML = `${dl}
       <div class="card">
         <h3>Catálogo de productos</h3>
-        <p class="sub">Los cambios se guardan al salir de cada casilla y llegan a los demás equipos con la nube. <b>U/bolsa</b>: unidades por bolsa · <b>Bolsas/parrilla</b> · <b>Clave Producción</b>: el producto al que le suma (vacía = se captura pero no entra al cálculo) · <b>Equivale a</b>: cuántas bolsas de esa clave vale una bolsa de este producto (ej. 12DCN → 6CG2N = 2: 2 bolsas pedidas cuentan 4 en Producción). Vacío = U/bolsa del producto ÷ U/bolsa de la clave, o 1.</p>
+        <p class="sub">Los cambios se guardan al salir de cada casilla (o con el botón <b>Guardar</b> de la fila) y llegan a los demás equipos con la nube. <b>U/bolsa</b>: unidades por bolsa · <b>Bolsas/parrilla</b> · <b>Clave Producción</b>: el producto al que le suma (vacía = se captura pero no entra al cálculo) · <b>Equivale a</b>: cuántas bolsas de esa clave vale una bolsa de este producto (ej. 12DCN → 6CG2N = 2: 2 bolsas pedidas cuentan 4 en Producción). Vacío = U/bolsa del producto ÷ U/bolsa de la clave, o 1.</p>
         <div class="fila" style="margin-bottom:10px">
           <input type="search" id="proBusca" placeholder="Buscar código, descripción o clave…" value="${esc(ui.busca)}" style="min-width:260px">
           <button class="btn" id="proNuevo">+ Agregar producto</button>
           <span class="dim">${n0(D.presentaciones().length)} productos</span>
         </div>
-        <div class="tablabox" style="max-height:520px"><table><thead><tr><th class="l">Código</th><th class="l">Descripción</th><th>U/bolsa</th><th>Bolsas/parrilla</th><th class="l">Clave Producción</th><th title="Bolsas de la clave de Producción por cada bolsa de este producto">Equivale a</th><th>Activo</th></tr></thead><tbody>${filas || '<tr><td colspan="7" class="dim">Sin resultados.</td></tr>'}</tbody></table></div>
+        <div class="tablabox" style="max-height:520px"><table><thead><tr><th class="l">Código</th><th class="l">Descripción</th><th>U/bolsa</th><th>Bolsas/parrilla</th><th class="l">Clave Producción</th><th title="Bolsas de la clave de Producción por cada bolsa de este producto">Equivale a</th><th>Activo</th><th></th></tr></thead><tbody>${filas || '<tr><td colspan="8" class="dim">Sin resultados.</td></tr>'}</tbody></table></div>
       </div>
       <div class="card"><h3>En los crudos y no en el catálogo</h3>${bloqueN}</div>`;
 
@@ -92,13 +93,31 @@
       if (D.presentacionDe(cod)) { toast('Ese código ya está en el catálogo'); ui.busca = cod; pintar(true); return; }
       const pr = D.estado.col.catalogo.promedios;
       D.guardarPres({ cod, desc: (pr && pr.desc && pr.desc[cod]) || '', uxb: uxbSugerido(cod), bxp: 0, clave: claveSugerida(cod) });
-      ui.busca = cod; toast('Producto agregado: completa sus datos'); pintar(true);
+      ui.busca = cod; ui.nuevo = cod; toast('Producto creado: completa sus datos y presiona Guardar'); pintar(true);
+      const d = el.querySelector(`[data-pp="${CSS.escape(cod)}"][data-k="desc"]`); if (d) d.focus();
     };
+    /* Botón de la fila: muestra «✓ Guardado» un momento, sin mover la tabla. */
+    const marcar = (cod) => {
+      (ui.ok = ui.ok || {})[cod] = Date.now();
+      const b = el.querySelector(`[data-guardar="${CSS.escape(cod)}"]`); if (!b) return;
+      b.textContent = '✓ Guardado'; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'Guardar'; }, 1800);
+    };
+    const valor = (inp) => { const k = inp.dataset.k, v = inp.type === 'checkbox' ? inp.checked : inp.value.trim(); return [k, k === 'uxb' || k === 'bxp' ? Number(v) || 0 : v]; };
     el.querySelectorAll('[data-pp]').forEach((inp) => inp.addEventListener('change', () => {
-      const k = inp.dataset.k, v = inp.type === 'checkbox' ? inp.checked : inp.value.trim();
-      D.guardarPres({ cod: inp.dataset.pp, [k]: k === 'uxb' || k === 'bxp' ? Number(v) || 0 : v });
-      if (k === 'eq' || k === 'clave') pintar(true);
+      const [k, v] = valor(inp);
+      D.guardarPres({ cod: inp.dataset.pp, [k]: v });
+      if (k === 'eq' || k === 'clave') { pintar(true); marcar(inp.dataset.pp); } else marcar(inp.dataset.pp);
     }));
+    /* mousedown evita que la casilla pierda el foco antes (su «change» repintaría la tabla y el clic se perdería). */
+    el.querySelectorAll('[data-guardar]').forEach((b) => { b.onmousedown = (e) => { e.preventDefault(); guardarFila(b); }; b.onclick = (e) => { if (e.detail === 0) guardarFila(b); }; });
+    function guardarFila(b) {
+      const cod = b.dataset.guardar, reg = { cod };
+      el.querySelectorAll(`[data-pp="${CSS.escape(cod)}"]`).forEach((inp) => { const [k, v] = valor(inp); reg[k] = v; });
+      D.guardarPres(reg);
+      toast(`Producto ${cod} guardado`);
+      if (ui.nuevo === cod) { ui.nuevo = null; }
+      pintar(true); marcar(cod);
+    }
     if (N) {
       $('#proVar').onchange = (e) => { ui.variantes = e.target.checked; pintar(true); };
       $('#proTodos').onclick = () => { N.filter((x) => ui.variantes || !x.variante).forEach((x) => ui.marcados.add(x.cod)); pintar(true); };
