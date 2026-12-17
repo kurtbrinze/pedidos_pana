@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.23';
+  const VERSION = 'V.2026.24';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -125,12 +125,26 @@
     pintarUnidades(); pista();
   }
   $('#btnCancelarEd').addEventListener('click', terminarEdicion);
+  /* Validación de duplicados: mismo día, cliente, producto y unidades (o bolsas si no hay unidades)
+     que otro pedido vivo. No bloquea: pide confirmar. */
+  function duplicadoDe({ fecha, cliente, codigo, clave, unidades, bolsas }, excluir) {
+    const n = D.normNom(cliente || ''), prod = codigo || clave || '';
+    return D.pedidosLista().find((p) => p.id !== excluir && p.estado !== 'cancelado' && p.fecha === fecha && D.normNom(p.cliente || '') === n
+      && (p.codigo || p.clave || '') === prod
+      && ((Number(unidades) > 0 || Number(p.unidades) > 0) ? Math.round(Number(p.unidades) || 0) === Math.round(Number(unidades) || 0) : Math.round(Number(p.bolsas) || 0) === Math.round(Number(bolsas) || 0)));
+  }
+  function confirmarDuplicado(d, prod) {
+    return confirm(`⚠ Posible pedido duplicado\n\nYa hay un pedido igual:\n${d.cliente || 'sin cliente'} · ${prod} · ${n0(d.unidades)} unidades (${n0(d.bolsas)} b)\npara el ${D.fechaCorta(d.fecha)}, capturado ${d.creado ? new Date(d.creado).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}.\n\n¿Lo agrego de todos modos?`);
+  }
   function agregar() {
     const fecha = $('#pdFecha').value, cliente = $('#pdCliente').value.trim();
     const c = convertir();
     if (!fecha) return toast('Falta el día de entrega');
     if (!c) return toast('Elige un producto del catálogo');
     if (!(c.bolsas > 0)) return toast('Falta la cantidad');
+    const prodSel = c.pres ? c.pres.cod : c.el.clave;
+    const dup = duplicadoDe({ fecha, cliente, codigo: c.pres ? c.pres.cod : '', clave: c.el.clave, unidades: c.unidades, bolsas: c.bolsas }, editando);
+    if (dup && !confirmarDuplicado(dup, prodSel)) return toast('No se guardó: revisa el pedido duplicado');
     if (editando) {
       const p = D.estado.col.pedidos[editando];
       if (!p) { terminarEdicion(); return toast('Ese pedido ya no existe'); }
@@ -197,14 +211,16 @@
     if (!b) return;
     const ficha = D.estado.col.catalogo[b.dataset.fagregar], iso = $('#pdFecha').value;
     const box = b.closest('.fijo-cuerpo');
-    let n = 0;
+    let n = 0, saltados = 0;
     box.querySelectorAll('[data-fcant]').forEach((inp) => {
       const bol = Math.round(Number(inp.value) || 0); if (!(bol > 0)) return;
       const pres = D.presentacionDe(inp.dataset.fcant);
+      const dup = duplicadoDe({ fecha: iso, cliente: ficha.nombre, codigo: inp.dataset.fcant, unidades: pres ? bol * (Number(pres.uxb) || 1) : 0, bolsas: bol });
+      if (dup && !confirmarDuplicado(dup, inp.dataset.fcant)) { saltados++; return; }
       D.nuevoPedido({ fecha: iso, cliente: ficha.nombre, codigo: inp.dataset.fcant, clave: pres ? pres.clave : inp.dataset.fcant, bolsas: bol, unidades: pres ? bol * (Number(pres.uxb) || 1) : 0, pidio: 'bol' });
       n++;
     });
-    if (!n) return toast('Llena las bolsas de al menos una clave');
+    if (!n) return toast(saltados ? 'No se agregó nada: eran duplicados' : 'Llena las bolsas de al menos una clave');
     fijosAbiertos.delete(ficha.id);
     toast(`${n} pedido${n === 1 ? '' : 's'} de ${ficha.nombre} para el ${D.fechaCorta(iso)}`);
   });
