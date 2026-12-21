@@ -13,7 +13,7 @@ button{cursor:pointer;background:none;border:0}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--rz-bg,#0D0F12) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.top-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 18px}
+.top-in{max-width:none;margin:0;display:flex;align-items:center;gap:14px;padding:12px 28px}
 .marca{display:flex;align-items:center;gap:10px}
 .marca svg{width:34px;height:auto}
 .marca b{display:block;font-size:17px;font-weight:700;letter-spacing:-.01em}
@@ -25,11 +25,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .chip-sync.ok i{background:var(--g);box-shadow:0 0 8px var(--g)}
 .chip-sync.trabajando i{background:var(--c)}
 .chip-sync.error i{background:var(--rj)}
-.tabs{max-width:1280px;margin:0 auto;display:flex;gap:4px;padding:0 18px}
+.tabs{max-width:none;margin:0;display:flex;gap:4px;padding:0 28px}
 .tabs button{white-space:nowrap;padding:10px 14px;font-size:14px;font-weight:500;color:var(--tx2);border-bottom:2px solid transparent}
 .tabs button[aria-selected="true"]{color:var(--g);border-color:var(--g)}
 
-main{max-width:1280px;margin:0 auto;padding:18px}
+main{max-width:none;margin:0;padding:18px 28px}
 .panel[hidden]{display:none}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 .card h3{font-size:15px;font-weight:600;margin-bottom:4px}
