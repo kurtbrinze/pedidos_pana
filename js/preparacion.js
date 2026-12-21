@@ -161,8 +161,45 @@
         <p class="pista">Con 10PM3 (6 bolsas por parrilla del cliente y 6 en bodega) y 10HM5 (9 y 8), igual que en Control Producción.</p></div>` + selectorFuentes();
       return;
     }
+    /* Repintar sin saltar: se recuerda la casilla con el cursor (tarjeta + producto + columna) y dónde
+       estaba en la pantalla; después se vuelve a poner el cursor ahí y se corrige el desplazamiento. */
+    const a = document.activeElement, enCasilla = a && a.matches && a.matches('#prepCuerpo [data-pp]');
+    const clave = enCasilla ? [a.closest('[data-pficha]') && a.closest('[data-pficha]').dataset.pficha, a.dataset.pp, a.dataset.pc] : null;
+    const y0 = enCasilla ? a.getBoundingClientRect().top : null, sel = enCasilla ? [a.selectionStart, a.selectionEnd] : null;
+    const altoAntes = $('#prepCuerpo').offsetHeight;
+    $('#prepCuerpo').style.minHeight = altoAntes + 'px';
     $('#prepCuerpo').innerHTML = selectorFuentes() + fs.map((f) => tarjeta(f, st.fecha)).join('') + tarjetasProducto().join('') + tarjetasTemporada().join('');
+    requestAnimationFrame(() => { $('#prepCuerpo').style.minHeight = ''; });
+    if (clave) {
+      const n = [...$('#prepCuerpo').querySelectorAll('[data-pp]')].find((x) => x.dataset.pp === clave[1] && x.dataset.pc === clave[2] && (!clave[0] || (x.closest('[data-pficha]') || {}).dataset?.pficha === clave[0]));
+      if (n) {
+        n.focus({ preventScroll: true });
+        try { if (sel && sel[0] != null) n.setSelectionRange(sel[0], sel[1]); } catch (_) {}
+        const dy = n.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) window.scrollBy(0, dy);
+      }
+    }
   }
+  /* Moverse entre casillas con el teclado: ↑ ↓ y Enter en la misma columna de la tarjeta; ← → en la fila. */
+  function moverPrep(inp, dr, dc) {
+    const card = inp.closest('[data-pficha]') || $('#prepCuerpo');
+    const todos = [...card.querySelectorAll('[data-pp]')];
+    if (dr) {
+      const col = todos.filter((x) => x.dataset.pc === inp.dataset.pc);
+      const sig = col[col.indexOf(inp) + dr]; if (sig) { sig.focus(); sig.select(); return true; }
+      return false;
+    }
+    const sig = todos[todos.indexOf(inp) + dc]; if (sig) { sig.focus(); sig.select(); return true; }
+    return false;
+  }
+  document.addEventListener('keydown', (e) => {
+    const t = e.target; if (!t.matches || !t.matches('#prepCuerpo [data-pp]')) return;
+    let ok = false;
+    if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.shiftKey)) ok = moverPrep(t, 1, 0);
+    else if (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey)) ok = moverPrep(t, -1, 0);
+    else if (e.key === 'ArrowRight' && t.selectionStart === t.value.length) ok = moverPrep(t, 0, 1);
+    else if (e.key === 'ArrowLeft' && t.selectionStart === 0 && t.selectionEnd === 0) ok = moverPrep(t, 0, -1);
+    if (ok || e.key === 'Enter') e.preventDefault();
+  });
 
   // ---------- acciones ----------
   function despachar(f, fecha, parcial) {
