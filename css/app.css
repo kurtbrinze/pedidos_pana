@@ -225,3 +225,9 @@ td.sube{color:var(--ok)} td.baja{color:var(--am)}
 .segm button{background:var(--s2);color:var(--tx2);padding:0 14px;font-size:13px;border:0;cursor:pointer}
 .segm button+button{border-left:1px solid var(--line2)}
 .segm button.on{background:var(--tx);color:var(--bg);font-weight:600}
+
+/* Barra de la lista: todos los botones de la fila con el mismo alto que la fecha, alineados abajo */
+.barLista{align-items:flex-end}
+.barLista .fila{align-items:flex-end}
+.barLista .btn,.barLista .btn.mini{height:38px;min-height:38px;padding:0 12px;font-size:12.5px;white-space:nowrap}
+.barLista #fFecha{width:150px;height:38px}
