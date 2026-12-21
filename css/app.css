@@ -231,3 +231,4 @@ td.sube{color:var(--ok)} td.baja{color:var(--am)}
 .barLista .fila{align-items:flex-end}
 .barLista .btn,.barLista .btn.mini{height:38px;min-height:38px;padding:0 12px;font-size:12.5px;white-space:nowrap}
 .barLista #fFecha{width:150px;height:38px}
+.barLista [hidden]{display:none!important}
