@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.25';
+  const VERSION = 'V.2026.26';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -274,6 +274,16 @@
     $('#filtros').innerHTML = [['vivos', 'Por despachar'], ['todos', 'Todos'], ['cerrados', 'Despachados y cancelados']]
       .map(([id, t]) => `<button class="btn ${ui.filtro === id ? '' : 'sec'} mini" type="button" data-filtro="${id}">${t}</button>`).join('');
     $('#fFecha').value = ui.fFecha; $('#btnFechaNo').hidden = !ui.fFecha;
+    { /* Botones de todo el día: trabajan sobre el día elegido en «Ver sólo un día» (o mañana si no hay). */
+      const dia = ui.fFecha || D.sumarDias(D.hoyISO(), 1);
+      const delDia = lista.filter((p) => p.fecha === dia && p.estado !== 'cancelado');
+      const nRec = delDia.filter((p) => fino(p) === 'pendiente').length, nPrep = delDia.filter((p) => fino(p) === 'preparado').length;
+      const bp = $('#btnTodosPrep'), bd = $('#btnTodosDesp');
+      bp.dataset.dia = bd.dataset.dia = dia;
+      bp.disabled = !nRec; bd.disabled = !nPrep;
+      bp.textContent = `${D.fechaCorta(dia)}: ${nRec} a Preparado`;
+      bd.textContent = `${D.fechaCorta(dia)}: ${nPrep} a Despachado`;
+    }
 
     const vis = visibles();
     $('#btnExcel').disabled = !vis.length;
@@ -312,6 +322,16 @@
           <button class="btn sec mini" type="button" data-borrar="${esc(p.id)}" aria-label="Borrar">×</button></td></tr>`;
     }).join('');
   }
+  function todoElDia(de, a, nombre) {
+    const dia = $('#btnTodosPrep').dataset.dia; if (!dia) return;
+    const ids = D.pedidosLista().filter((p) => p.fecha === dia && p.estado !== 'cancelado' && fino(p) === de).map((p) => p.id);
+    if (!ids.length) return toast('No hay pedidos para cambiar ese día');
+    if (!confirm(`¿Pasar a ${nombre} los ${ids.length} pedido${ids.length === 1 ? '' : 's'} del ${D.fechaCorta(dia)}?`)) return;
+    const n = D.cambiarVarios(ids, { estado: a });
+    toast(`${n} pedido${n === 1 ? '' : 's'} del ${D.fechaCorta(dia)} a ${nombre}`);
+  }
+  $('#btnTodosPrep').addEventListener('click', () => todoElDia('pendiente', 'preparado', 'Preparado'));
+  $('#btnTodosDesp').addEventListener('click', () => todoElDia('preparado', 'entregado', 'Despachado'));
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-filtro],[data-preparado],[data-entregado],[data-reabrir],[data-borrar],[data-editar]');
     if (!t) return;
