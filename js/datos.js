@@ -177,6 +177,13 @@
     guardar();
     return p;
   }
+  /* Varios a la vez (p. ej. todo el día a Preparado o a Despachado): un solo guardado y una sola subida. */
+  function cambiarVarios(ids, campos) {
+    let n = 0; const t = ahora();
+    ids.forEach((id) => { const p = estado.col.pedidos[id]; if (p) { Object.assign(p, campos, { _u: t }); n++; } });
+    if (n) guardar();
+    return n;
+  }
   /* Borrar deja una marca: sin ella la nube lo devolvería en la siguiente
      mezcla. La marca sale sola con el archivo del mes. */
   const borrar = (id) => cambiar(id, { borrado: true, estado: 'cancelado' });
@@ -473,7 +480,7 @@
   raiz.Datos = {
     estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta, fechaLarga, fechaDM, fechaHora, MESES,
     presentaciones, presentacionesActivas, presentacionDe, bxpDe, eqDe, eqAuto, producto, productos, elegir, guardarPres, esDeFabrica,
-    nuevoPedido, cambiar, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
+    nuevoPedido, cambiar, cambiarVarios, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
     madres, madreDe, fijarMadre, prepDe, fijarPrep, prepCfg, fijarPrepCfg, nuevoId,
     sistema, preciosLocales, guardarSistema, preciosDe, precioDe, valorDe, guardar, leer, grabar,
