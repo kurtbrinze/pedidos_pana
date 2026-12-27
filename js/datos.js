@@ -170,17 +170,38 @@
     guardar();
     return p;
   }
+  /* Preparado sin despachar: ya pasó su día de entrega y sigue en Preparado. Al salir de ahí queda anotado en
+     el pedido (`espera`) cuándo y cómo, para el historial por cliente; se va con él al archivo del mes.
+     Si se pasa a otra fecha deja de sumar al sugerido y a la Temporada: ese pan ya está hecho. */
+  const enEspera = (p, hoy) => !!p && !p.borrado && p.estado === 'preparado' && p.fecha < (hoy || hoyISO());
+  function cambiosDe(p, campos) {
+    if (campos.borrado || !enEspera(p)) return campos;
+    const hoy = hoyISO(), est = campos.estado || p.estado, b = Number(campos.bolsas != null ? campos.bolsas : p.bolsas) || 0, c = { ...campos };
+    const ev = { f: p.fecha, t: campos.salio || hoy, b, u: b ? Math.round((valorDe(p) || 0) / (Number(p.bolsas) || 1) * 100) / 100 : 0, ...(p.temporada ? { temp: true } : {}) };
+    if (campos.ev) Object.assign(ev, campos.ev);
+    else if (est === 'entregado') { ev.r = 'despachado'; ev.sale = b; }
+    else if (est === 'cancelado') { ev.r = 'bodega'; ev.bod = b; }
+    else if (est === 'preparado' && campos.fecha && campos.fecha !== p.fecha && campos.fecha >= hoy) { ev.r = 'fecha'; ev.a = campos.fecha; }
+    delete c.ev;
+    if (!ev.r) return c;
+    if (est === 'entregado' && !c.salio) c.salio = hoy;
+    if (est === 'cancelado') c.nota = sumarNota(p.nota, 'Regresó a bodega el ' + fechaDM(hoy));
+    if (ev.r === 'fecha') { c.cuenta = false; c.temporada = false; c.nota = sumarNota(p.nota, 'Preparado para el ' + fechaDM(p.fecha)); }
+    c.espera = (p.espera || []).concat(ev);
+    return c;
+  }
+  const sumarNota = (n, t) => [String(n || '').trim(), t].filter(Boolean).join(' · ');
   function cambiar(id, campos) {
     const p = estado.col.pedidos[id];
     if (!p) return null;
-    Object.assign(p, campos, { _u: ahora() });
+    Object.assign(p, cambiosDe(p, campos), { _u: ahora() });
     guardar();
     return p;
   }
   /* Varios a la vez (p. ej. todo el día a Preparado o a Despachado): un solo guardado y una sola subida. */
   function cambiarVarios(ids, campos) {
     let n = 0; const t = ahora();
-    ids.forEach((id) => { const p = estado.col.pedidos[id]; if (p) { Object.assign(p, campos, { _u: t }); n++; } });
+    ids.forEach((id) => { const p = estado.col.pedidos[id]; if (p) { Object.assign(p, cambiosDe(p, campos), { _u: t }); n++; } });
     if (n) guardar();
     return n;
   }
@@ -199,6 +220,7 @@
     const h = hoy || hoyISO();
     if (p.estado === 'entregado') return 'entregado';
     if (p.estado === 'cancelado') return 'cancelado';
+    if (enEspera(p, h)) return 'espera';
     if (p.fecha < h) return 'vencido';
     return p.estado === 'preparado' ? 'preparado' : 'pendiente';
   }
@@ -465,6 +487,7 @@
            de una semana atrás a dos adelante. */
         serie: (() => { const fs = new Set(); for (let k = -7; k <= 15; k++) fs.add(sumarDias(hoy, k)); return [...fs].sort().map(dia); })(),
         vencidos: pedidosLista().filter((p) => estadoPedido(p) === 'vencido').length,
+        espera: new Set(pedidosLista().filter((p) => enEspera(p)).map((p) => p.fecha + '|' + normNom(p.cliente))).size,
         pendientes: pedidosVivos().length,
         suman: pedidosVivos().filter((p) => p.cuenta).length,
       };
@@ -480,7 +503,7 @@
   raiz.Datos = {
     estado, cfg, setCfg, hoyISO, sumarDias, fechaCorta, fechaLarga, fechaDM, fechaHora, MESES,
     presentaciones, presentacionesActivas, presentacionDe, bxpDe, eqDe, eqAuto, producto, productos, elegir, guardarPres, esDeFabrica,
-    nuevoPedido, cambiar, cambiarVarios, borrar, pedidosLista, estadoPedido, abierto, pedidosVivos, clientes, anticipacion,
+    nuevoPedido, cambiar, cambiarVarios, borrar, pedidosLista, estadoPedido, enEspera, sumarNota, abierto, pedidosVivos, clientes, anticipacion,
     normNom, fichas, fichaDe, guardarFicha, borrarFicha, renombrarCliente, diaSemana, fijosDelDia,
     madres, madreDe, fijarMadre, prepDe, fijarPrep, prepCfg, fijarPrepCfg, nuevoId,
     sistema, preciosLocales, guardarSistema, preciosDe, precioDe, valorDe, guardar, leer, grabar,
