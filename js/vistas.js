@@ -25,6 +25,7 @@
     return SEMANA.filter((w) => ((f.fijos || {})[w] || []).length).map((w) => `${DIAS_C[w]} <small>${(f.fijos[w] || []).length}</small>`);
   }
   function pintarClientes() {
+    window.Espera.historial();
     const faltan = sinFicha();
     $('#cliBar').innerHTML = `<div class="campo"><label for="cliBuscar">Buscar</label><input type="search" id="cliBuscar" value="${esc(cli.buscar)}" placeholder="nombre, zona, código" style="min-width:220px"></div>
       <button class="btn" type="button" id="cliNuevo">Nuevo cliente</button>
@@ -53,6 +54,7 @@
           <span>Último: <b>${st.ultimo ? esc(D.fechaCorta(st.ultimo)) : '—'}</b></span>
           <span>Próximo: <b>${st.proximo ? esc(D.fechaCorta(st.proximo)) : '—'}</b></span>
           <span>Abiertos: <b>${n0(st.abiertos)}</b>${st.valor ? ` · ${q0(st.valor)}` : ''}</span>
+          ${((v) => (v ? `<span title="Veces que su pedido quedó preparado sin despachar">Sin despachar a tiempo: <b>${n0(v)}</b></span>` : ''))(window.Espera.vecesDe(f.nombre))}
         </div>
         ${pr ? `<div class="dim mini-t">Precios al ${esc(D.fechaCorta(pr.dia))}</div>` : ''}
         <footer><button class="btn sec mini" type="button" data-cedit="${esc(f.id)}">Editar</button>

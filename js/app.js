@@ -1,7 +1,7 @@
 /* Pantallas de Pedidos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.31';
+  const VERSION = 'V.2026.32';
   const D = window.Datos, S = window.Sistema, V = window.Vistas;
   const { $, esc, n0, n2, q, kpi, toast, DIAS_C } = window.UI;
   const ui = { tab: 'ped', filtro: 'vivos', fFecha: '', rFecha: '', rAgr: (() => { try { return localStorage.getItem('pedidos.resAgrupa') || 'prod'; } catch (_) { return 'prod'; } })() };
@@ -238,7 +238,7 @@
     return D.pedidosLista().filter((p) => {
       if (ui.fFecha && p.fecha !== ui.fFecha) return false;
       const e = D.estadoPedido(p);
-      if (ui.filtro === 'vivos') return D.abierto(e) || e === 'vencido';
+      if (ui.filtro === 'vivos') return D.abierto(e) || e === 'vencido' || e === 'espera';
       if (ui.filtro === 'cerrados') return e === 'entregado' || e === 'cancelado';
       return true;
     });
@@ -251,7 +251,7 @@
     if (!$('#pdFecha').value) $('#pdFecha').value = D.sumarDias(D.hoyISO(), 1);
     pintarFijos();
 
-    const por = { pendiente: 0, preparado: 0, vencido: 0, entregado: 0, cancelado: 0 };
+    const por = { pendiente: 0, preparado: 0, vencido: 0, espera: 0, entregado: 0, cancelado: 0 };
     lista.forEach((p) => { por[D.estadoPedido(p)]++; });
     const vivos = D.pedidosVivos();
     const suman = vivos.filter((p) => p.cuenta).length;
@@ -263,9 +263,10 @@
       + (vivos.some((p) => p.temporada) ? kpi('Van a Temporada', n0(vivos.filter((p) => p.temporada).length)) : '')
       + kpi('Vencidos sin cerrar', n0(por.vencido), por.vencido ? 'alerta' : 'bien');
 
+    window.Espera.pintar();
     const av = [];
     if (por.vencido) av.push(['warn', por.vencido === 1 ? 'Hay un pedido vencido sin cerrar' : `${por.vencido} pedidos vencidos sin cerrar`,
-      'Ya pasó su fecha de entrega y dejaron de contar para el cálculo. Márcalos despachados o cancélalos.']);
+      'Ya pasó su fecha de entrega, no se marcaron preparados y dejaron de contar para el cálculo. Márcalos despachados o cancélalos.']);
     const hoyToca = vivos.filter((p) => p.cuenta && tocaHoy(p));
     if (hoyToca.length) av.push(['', `${hoyToca.length} pedido${hoyToca.length === 1 ? '' : 's'} que suma${hoyToca.length === 1 ? '' : 'n'} hay que producirlo${hoyToca.length === 1 ? '' : 's'} hoy`,
       hoyToca.map((p) => `${nombreDe(p)} ${n0(p.bolsas)} b para ${p.cliente || 'sin cliente'} (${D.fechaCorta(p.fecha)})`).join(' · ')]);
@@ -300,7 +301,7 @@
       const sinCalc = !p.clave;
       const nom = nombreDe(p), qq = qqDe(p);
       const pie = sinCalc ? 'no entra al cálculo' : (p.codigo && p.clave !== p.codigo ? p.clave : '');
-      return `<tr class="${e === 'vencido' ? 'ojo' : ''}">
+      return `<tr class="${e === 'vencido' || e === 'espera' ? 'ojo' : ''}">
         <td class="l">${esc(D.fechaCorta(p.fecha))}</td>
         <td class="l">${esc(p.cliente || '—')}</td>
         <td class="l"><b>${esc(nom)}</b>${pie ? `<span class="mini">${esc(pie)}</span>` : ''}</td>
@@ -312,7 +313,7 @@
         <td class="l"><input type="checkbox" data-temp="${esc(p.id)}" ${p.temporada ? 'checked' : ''} ${sinCalc ? 'disabled' : ''} title="${sinCalc ? 'Esta presentación no se produce en Producción' : 'Va al Programa de planta (Temporada Despacho)'}"></td>
         <td class="l"><input type="checkbox" data-agenda="${esc(p.id)}" ${p.agenda ? 'checked' : ''} title="Aparece en la Agenda el día de despacho"></td>
         <td class="l ${hoyProd ? '' : 'dim'}">${p.clave && p.cuenta && !sinCalc ? esc(D.fechaCorta(D.sumarDias(p.fecha, -ant))) + (hoyProd ? ' <span class="chipe hoy">hoy</span>' : ant ? ` <span class="mini" style="display:inline">${ant} d antes</span>` : '') : ''}</td>
-        <td class="l"><span class="chipe ${et[0]}">${esc(et[1])}</span>${e === 'vencido' ? '<span class="mini">fecha pasada</span>' : ''}</td>
+        <td class="l"><span class="chipe ${et[0]}">${esc(et[1])}</span>${e === 'vencido' ? '<span class="mini">fecha pasada</span>' : e === 'espera' ? '<span class="mini">sin despachar</span>' : p.salio && p.salio !== p.fecha && f === 'entregado' ? `<span class="mini">salió ${esc(D.fechaCorta(p.salio))}</span>` : ''}</td>
         <td class="l acc">${f === 'pendiente'
           ? `<button class="btn sec mini" type="button" data-preparado="${esc(p.id)}">Preparado</button>`
           : f === 'preparado'
@@ -339,7 +340,7 @@
     if (t.dataset.filtro) { ui.filtro = t.dataset.filtro; return pintar(); }
     if (t.dataset.preparado) { D.cambiar(t.dataset.preparado, { estado: 'preparado' }); return; }
     if (t.dataset.entregado) { D.cambiar(t.dataset.entregado, { estado: 'entregado' }); return; }
-    if (t.dataset.reabrir) { D.cambiar(t.dataset.reabrir, { estado: 'pendiente' }); return; }
+    if (t.dataset.reabrir) { D.cambiar(t.dataset.reabrir, { estado: 'pendiente', salio: null }); return; }
     if (t.dataset.borrar) {
       const p = D.estado.col.pedidos[t.dataset.borrar];
       if (p && confirm(`¿Borrar el pedido de ${nombreDe(p)} (${n0(p.bolsas)} b) para ${p.cliente || 'sin cliente'}?`)) { D.borrar(p.id); if (editando === p.id) terminarEdicion(); }

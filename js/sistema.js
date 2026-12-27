@@ -176,7 +176,7 @@
 
   // ---------- reporte (respaldo mensual y cortes) ----------
   const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
-  const ESTADO_TXT = { pendiente: 'Recibido', preparado: 'Preparado', entregado: 'Despachado', cancelado: 'Cancelado', vencido: 'Vencido' };
+  const ESTADO_TXT = { pendiente: 'Recibido', preparado: 'Preparado', entregado: 'Despachado', cancelado: 'Cancelado', vencido: 'Vencido', espera: 'Preparado sin despachar' };
   function hojas(ps, titulo) {
     const detalle = ps.map((p) => {
       const pres = p.codigo ? D.presentacionDe(p.codigo) : null, v = D.valorDe(p);

@@ -233,3 +233,13 @@ td.sube{color:var(--ok)} td.baja{color:var(--am)}
 .barLista #fFecha{width:150px;height:38px}
 .barLista [hidden]{display:none!important}
 .barLista .campo .rzf-txt{width:150px;height:38px;min-height:38px}
+
+/* Preparado sin despachar */
+.esp{border-left:3px solid var(--am)}.esp.tarde{border-left-color:var(--rj)}
+.esp-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.esp td{vertical-align:middle}.esp .prods{white-space:normal;line-height:1.6}
+/* El gris de «td .mini» también apagaba el texto de los botones claros dentro de las tablas. */
+td .btn.mini:not(.sec){color:var(--rz-pri-tx,#04120B)}
+.chipe.ama{color:var(--am);border-color:var(--rz-warn-borde);background:var(--rz-warn-bg)}
+.chipe.rojo{color:var(--rj);border-color:color-mix(in srgb,var(--rz-crit,#F87171) 50%,transparent)}
+.dlg-esp{width:min(840px,94vw)}
