@@ -21,7 +21,7 @@
     const box = $('#espera'); if (!box) return; const G = grupos();
     if (!G.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<div class="card esp ${G.some((g) => g.dias > 1) ? 'tarde' : ''}"><div class="esp-cab"><div><h3>Preparado sin despachar</h3>
-      <p class="sub">Ya pasó su día de entrega y el producto sigue apartado. ${G.length} ${G.length === 1 ? 'pedido' : 'pedidos'} · ${q0(valor(G.flatMap((g) => g.l)))}</p></div>
+      <p class="sub">Ya pasó su día de entrega y el producto sigue apartado. ${G.length} ${G.length === 1 ? 'pedido' : 'pedidos'}${((v) => (v ? ' · ' + q0(v) : ''))(valor(G.flatMap((g) => g.l)))}</p></div>
       <button class="btn sec mini" type="button" data-esp="share" title="Compartir la lista" aria-label="Compartir la lista">${SHARE}</button></div>
       <div class="tablabox"><table><thead><tr><th class="l">Cliente</th><th class="l">Día entrega</th><th class="l">Esperando</th><th class="l">Productos</th><th>Bolsas</th><th>Valor</th><th class="l"></th></tr></thead><tbody>
       ${G.map((g) => { const v = valor(g.l); return `<tr><td class="l"><b>${esc(g.cliente)}</b></td><td class="l">${esc(D.fechaLarga(g.fecha))}</td><td class="l">${chip(g.dias)}</td>
